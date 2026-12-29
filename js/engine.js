@@ -4,7 +4,7 @@ globalThis.Engine = class {
   constructor(bus, getConfig, random = Math.random, wins = {}) {
     this.wins = { ...wins }; // Siege je Land, bleiben über alle Runden erhalten
     this.bus = bus; this.cfg = getConfig; this.rnd = random;
-    this.phase = 'idle'; this.paused = false; this.round = 0; this.clock = 0; this.left = 0; this.alone = 0;
+    this.phase = 'idle'; this.paused = false; this.round = 0; this.clock = 0; this.left = 0; this.alone = 0; this.lonely = 0;
     this.fighters = new Map(); this.users = new Map(); this.pending = []; this.champion = null; this.lastWinner = null;
     this.followed = new Set(); this.visits = new Map(); this.likeBase = null; this.likeRoom = null;
     bus.on('cmd:resetwins', () => { this.wins = {}; bus.emit('wins', { wins: {} }); this.state(); });
@@ -32,7 +32,8 @@ globalThis.Engine = class {
   tick(ms) {
     if (this.paused || this.phase === 'idle') return;
     this.clock += ms;
-    if (this.phase !== 'wait') this.left = Math.max(0, this.left - ms);
+    // Die Zeit läuft nur, solange gekämpft wird. Ein Land allein kann so keine Runde gewinnen.
+    if (this.phase === 'end' || (this.phase === 'run' && this.countries().length > 1)) this.left = Math.max(0, this.left - ms);
     if (this.left === 0) return this.phase === 'run' ? this.end() : this.start();
     if (this.phase !== 'end') this.fillArena(ms);
     this.bus.emit('round:tick', { round: this.round, phase: this.phase, left: this.left, alone: this.countries().length < 2, chatOpen: this.chatOpen });
@@ -40,6 +41,13 @@ globalThis.Engine = class {
   // Fehlt ein Gegner, kommt erst der Hai und später ein Land von selbst.
   fillArena(ms) {
     const c = this.cfg(), list = this.countries();
+    // Ein Land allein bekommt schnell einen Gegner
+    this.lonely = c.rival.on && list.length === 1 ? this.lonely + ms : 0;
+    if (this.lonely >= c.rival.waitSec * 1000) {
+      const free = c.columns.map(k => k.team).filter(t => !this.fighters.has(t)); this.lonely = this.alone = 0;
+      const one = list[0]; if (one.hp < 6) { one.hp = 6; one.max = Math.max(one.max, 6); } // sonst ist der Kampf nach einem Treffer vorbei
+      this.enter(free[Math.floor(this.rnd() * free.length)], Math.max(Math.min(4, one.hp), Math.round(one.hp * c.rival.percent / 100))).bot = true; this.state(); return;
+    }
     if (list.length > 1) { this.alone = 0; return; }
     const before = this.alone; this.alone += ms;
     const reached = s => before < s * 1000 && this.alone >= s * 1000;
@@ -65,6 +73,8 @@ globalThis.Engine = class {
     if (this.champion?.id === f.id) this.champion = null; // Die Krone geht verloren, die gesammelten Siege bleiben
     this.bus.emit('out', { team: f.id, by: by.id });
     if (f.id === Conf.SHARK.id && by.hp > 0) { by.hp += 5; by.max = Math.max(by.max, by.hp); }
+    // Sieg über einen automatischen Gegner gibt einen Teil seiner Leben, damit eine Spende lange trägt
+    if (f.bot && !f.gifted && by.gifted && by.hp > 0) by.hp = Math.min(by.max, by.hp + Math.max(3, Math.round(f.max * 0.4)));
     // Ohne Gegner zieht der Hai wieder ab
     if (by.id === Conf.SHARK.id && !this.countries().length) { this.fighters.delete(by.id); this.bus.emit('out', { team: by.id, by: null }); }
     this.alone = 0;

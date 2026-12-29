@@ -2,7 +2,7 @@
 const test = require('node:test'), eq = require('node:assert').strictEqual;
 require('../js/config.js'); require('../js/bus.js'); require('../js/engine.js');
 function setup(over = {}, rnd = () => 0.6) {
-  const cfg = Conf.clean({ ...Conf.DEFAULTS, roundSec: 180, comment: { on: false }, ...over }), bus = new Bus(), log = [];
+  const cfg = Conf.clean({ ...Conf.DEFAULTS, roundSec: 180, comment: { on: false }, rival: { on: false }, ...over }), bus = new Bus(), log = [];
   for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join', 'visit']) bus.on(t, d => log.push([t, d]));
   const e = new Engine(bus, () => cfg, rnd); e.start();
   return { e, bus, cfg, all: t => log.filter(l => l[0] === t).map(l => l[1]), last: t => log.filter(l => l[0] === t).at(-1)?.[1], g: (gift, count = 1, user = 'a') => bus.emit('gift', { user, gift, count }), hp: id => e.fighters.get(id)?.hp };
@@ -53,4 +53,15 @@ test('Kommentare zählen nur, wenn niemand spendet', () => {
   const { e, bus, g, hp } = setup({ comment: { on: true, points: 3, quietSec: 60 }, autoFill: { on: false }, shark: { on: false } }), c = (user, text) => bus.emit('chat', { user, text });
   g('Rose', 50); c('a', 'Türkei'); eq(hp('TR'), undefined); e.tick(59000); c('a', 'Türkei'); eq(hp('TR'), undefined); e.tick(1000); c('a', 'Türkei'); eq(hp('TR'), 3);
   g('Rose'); c('b', 'Polen'); eq(hp('PL'), undefined); bus.emit('follow', { user: 'b', id: 1 }); eq(hp('PL'), 5);
+});
+test('Ein Land allein bekommt immer einen Gegner, eine leere Arena bleibt leer', () => {
+  const { e, bus, g, hp, last } = setup({ rival: { on: true, waitSec: 3, percent: 50 }, autoFill: { on: false }, shark: { on: false } }), foe = () => e.countries().find(f => f.id !== 'DE');
+  e.tick(60000); eq(e.fighters.size, 0); g('Rose', 40); e.tick(2000); eq(e.fighters.size, 1); e.tick(1000); eq(foe().hp, 20); eq(e.phase, 'run');
+  e.tick(2000); while (foe()) bus.emit('fight', { a: 'DE', b: foe().id, shot: true }); eq(e.fighters.size, 1); e.tick(3000); eq(e.fighters.size, 2);
+  e.tick(180000); eq(last('round:end').winner, 'DE'); e.tick(8000); eq(hp('DE'), 1); e.tick(3000); eq(hp('DE'), 6); eq(foe().hp, 4);
+});
+test('Ohne Gegner steht die Zeit und niemand gewinnt', () => {
+  const { e, bus, g, all } = setup({ autoFill: { on: false }, shark: { on: false } });
+  g('Rose', 40); e.tick(600000); eq(e.left, 180000); e.enter('TR', 1); e.tick(2000); const left = e.left; while (e.fighters.has('TR')) bus.emit('fight', { a: 'DE', b: 'TR', shot: true });
+  e.tick(600000); eq(e.left, left); eq(all('round:end').length, 0); e.enter('TR', 5); e.tick(left); eq(all('round:end').length, 1);
 });
