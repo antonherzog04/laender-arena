@@ -19,12 +19,12 @@ const http = createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(405);
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/health') return end(200, 'ok');
-    if (path === '/') path = '/index.html';
+    if (path === '/') path = '/index.html'; if (path === '/snake') path = '/snake.html';
     // Nur die Dateien des Spiels, nichts vom Server
-    const file = normalize(path); if (file !== path || !(path === '/index.html' || path === '/style.css' || /^\/(js|vendor|music)\/[\w.-]+$/.test(path)) || !TYPES[extname(path)]) return end(404, 'Nicht gefunden');
+    const file = normalize(path); if (file !== path || !(path === '/index.html' || path === '/snake.html' || path === '/style.css' || /^\/(js|vendor|music)\/[\w.-]+$/.test(path)) || !TYPES[extname(path)]) return end(404, 'Nicht gefunden');
     let body = await readFile(join(ROOT, file.split(sep).join('/')));
     // Diese Zeile sagt dem Spiel, dass es eine Verbindung gibt
-    if (path === '/index.html') body = body.toString().replace('</head>', '<script>window.LIVE = true;</script></head>');
+    if (extname(path) === '.html') body = body.toString().replace('</head>', '<script>window.LIVE = true;</script></head>');
     end(200, body, TYPES[extname(path)]);
   } catch (e) { end(e.code === 'ENOENT' ? 404 : e instanceof URIError || e instanceof TypeError ? 400 : 500); }
 });
@@ -77,14 +77,14 @@ async function session() {
   c.on(ControlEvent.DISCONNECTED, () => done('getrennt'));
   c.on(WebcastEvent.STREAM_END, () => done('offline'));
   c.on(WebcastEvent.CHAT, d => all('chat', { user: userName(d.user), text: String(d.content ?? '').slice(0, 200), pic: userPic(d.user) }));
-  c.on(WebcastEvent.FOLLOW, d => { if (d.user?.id) keep('follow', { seq: ++seq, user: userName(d.user), id: String(d.user.id) }); });
+  c.on(WebcastEvent.FOLLOW, d => { if (d.user?.id) keep('follow', { seq: ++seq, user: userName(d.user), id: String(d.user.id), pic: userPic(d.user) }); });
   let sent = 0; c.on(WebcastEvent.LIKE, d => { // höchstens zweimal pro Sekunde weitergeben
     const total = Number(d.total) || 0, room = String(c.roomId); if (!total || (likes?.room === room && total <= likes.total)) return;
     likes = { total, room }; if (sent) return; sent = setTimeout(() => { sent = 0; all('likes', likes); }, 500);
   });
   const taps = new Map(); let flush = 0; c.on(WebcastEvent.LIKE, d => { // Likes je Zuschauer, gesammelt einmal pro Sekunde
     const n = Number(d.count) || 0, u = userName(d.user); if (!n || !d.user?.id || (taps.size >= 300 && !taps.has(u))) return;
-    taps.set(u, (taps.get(u) ?? 0) + n); flush ||= setTimeout(() => { flush = 0; all('taps', [...taps].map(([user, count]) => ({ user, count }))); taps.clear(); }, 1000);
+    taps.set(u, { count: (taps.get(u)?.count ?? 0) + n, pic: userPic(d.user) }); flush ||= setTimeout(() => { flush = 0; all('taps', [...taps].map(([user, t]) => ({ user, ...t }))); taps.clear(); }, 1000);
   });
   let greeted = 0; c.on(WebcastEvent.MEMBER, d => { if (!d.user?.id || !d.user.nickname || Date.now() - greeted < 4000) return; greeted = Date.now(); all('welcome', { user: userName(d.user) }); });
   c.on(WebcastEvent.GIFT, d => {

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Snake: Apfel oder Bombe</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:#43204f;height:100vh;height:100dvh;display:grid;place-items:center;overflow:hidden}
+#box{position:relative;width:100vw;height:100vh;height:100dvh}
+canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#sound{background:#e8324f;top:auto;bottom:max(18px,env(safe-area-inset-bottom))}
+</style></head>
+<body>
+<div id="box"><canvas id="board" width="1080" height="1920" role="img" aria-label="Snake-Spiel, das von Zuschauern beeinflusst wird"></canvas><button id="sound">Tippen für Ton</button></div>
+<script src="js/config.js"></script><script src="js/bus.js"></script><script src="js/art.js"></script><script src="js/live.js"></script>
+<script src="js/snake-engine.js"></script><script src="js/snake-sound.js"></script><script src="js/snake-view.js"></script><script src="js/snake-main.js"></script>
+</body></html>

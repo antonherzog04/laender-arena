@@ -95,3 +95,12 @@ Test in der Browser-Konsole: `arena.bus.emit('gift', { user: 'Mia', gift: 'Rose'
 **Render (kostenloser Tarif):** Repository verbinden, `render.yaml` wird erkannt, `TIKTOK_USER` eintragen. `EULER_API_KEY` ist freiwillig und lässt sich später unter Environment ergänzen.
 
 Die Bibliothek `tiktok-live-connector` ist inoffiziell und steht unter AGPL-3.0: Wer den Server öffentlich betreibt, muss den Nutzern den Quellcode anbieten, zum Beispiel über ein öffentliches Repository.
+
+## Zweites Spiel: Snake, Apfel oder Bombe
+
+Adresse mit Server: `/snake`. Die Schlange spielt von selbst und läuft nie in sich hinein (Rundweg durch alle Felder mit sicheren Abkürzungen, siehe `js/snake-engine.js`).
+
+- Likes (je 30 von einem Zuschauer ein Apfel) und Follows (3 Äpfel) bringen Äpfel. Geschenke bringen Äpfel oder Bomben.
+- Wer einen Apfel bringt, wird mit Profilbild Teil der Schlange. Bomben sprengen Stücke vom Schwanz ab.
+- Volles Feld: Punkt für die Äpfel. Zu kurze Schlange: Punkt für die Bomben. Alle Werte stehen in `SNAKE` am Ende von `js/snake-engine.js`.
+- Das Bild fordert nie zu Geschenken, Likes oder Follows auf (TikTok-Regel).
