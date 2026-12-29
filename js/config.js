@@ -86,7 +86,7 @@
   ].map(col => col.map(([icon, name]) => ({ icon, name })));
 
   const DEFAULTS = {
-    v: 7, roundSec: 300, breakSec: 8, fight: 'blasen', // oder 'nah'
+    v: 8, roundSec: 300, breakSec: 8, fight: 'blasen', // oder 'nah'
     tiers: { klein: { action: 'push', points: 1 }, mittel: { action: 'wurf', points: 10 }, gross: { action: 'welle', points: 100 } },
     columns: ['DE', 'TR', 'UA', 'RU', 'US', 'EG', 'MA', 'PL', 'AL', 'IT'].map((team, i) => ({ team, gifts: SETS[i] })),
     // Mit TikTok-Verbindung kommen Länder nur durch echte Zuschauer
@@ -94,11 +94,13 @@
     autoFill: { on: !globalThis.LIVE, waitSec: 25 },
     comment: { on: true, points: 3, quietSec: 60 }, // Ländername im Chat bringt das Land in die Arena, wenn so lange niemand gespendet hat
     wish: { on: true, users: 2 }, // So viele Zuschauer müssen ein fehlendes Land schreiben, dann ist es ab der nächsten Runde dabei
-    finale: { on: true, sec: 60 }, // Endspurt: am Ende der Runde zählen Geschenke doppelt
+    // TikTok verbietet, Geschenke einzufordern oder Likes und Follows gegen Belohnung zu tauschen.
+    // Deshalb sind Endspurt, eigene Likes, Follow- und Like-Bonus im echten Live aus.
+    finale: { on: !globalThis.LIVE, sec: 60 }, // Endspurt: am Ende der Runde zählen Geschenke doppelt
     chat: { on: true, block: '' }, // Chat im Bild, gesperrte Wörter mit Komma
-    follow: { on: true, points: 5 }, // Leben für das Land des neuen Followers
-    likes: { on: true, every: 2000, points: 10 }, // alle 2.000 Likes: Leben für alle in der Arena
-    taps: { on: true, every: 200, points: 1, max: 5 }, // eigene Likes: je 200 ein Leben fürs eigene Land, höchstens 5-mal pro Runde
+    follow: { on: !globalThis.LIVE, points: 5 }, // Leben für das Land des neuen Followers
+    likes: { on: !globalThis.LIVE, every: 2000, points: 10 }, // alle 2.000 Likes: Leben für alle in der Arena
+    taps: { on: !globalThis.LIVE, every: 200, points: 1, max: 5 }, // eigene Likes: je 200 ein Leben fürs eigene Land, höchstens 5-mal pro Runde
     welcome: { on: true }, // neue Zuschauer mit Namen begrüßen
     music: { on: true, volume: 80, minSec: 0 },
     sim: { on: true, tempo: 2 },
@@ -121,7 +123,7 @@
     const columns = (Array.isArray(c.columns) ? c.columns : []).filter(k => k && TEAMS.some(t => t.id === k.team) && !used.has(k.team) && used.add(k.team)).slice(0, 10)
       .map(k => ({ team: k.team, gifts: T.map((_, i) => ({ icon: ICONS[k.gifts?.[i]?.icon] ? k.gifts[i].icon : 'paket', name: String(k.gifts?.[i]?.name ?? '').trim().slice(0, 60), ...(okImg(k.gifts?.[i]?.img) && { img: k.gifts[i].img }) })) }));
     return {
-      v: 7, roundSec: int(c.roundSec, 10, 3600, d.roundSec), breakSec: int(c.breakSec, 3, 120, d.breakSec),
+      v: 8, roundSec: int(c.roundSec, 10, 3600, d.roundSec), breakSec: int(c.breakSec, 3, 120, d.breakSec),
       fight: c.fight === 'nah' ? 'nah' : 'blasen',
       tiers: Object.fromEntries(T.map(t => [t, { action: ACTIONS[c.tiers?.[t]?.action] ? c.tiers[t].action : d.tiers[t].action, points: int(c.tiers?.[t]?.points, 1, 100000, d.tiers[t].points) }])),
       columns: columns.length >= 2 ? columns : d.columns,
@@ -129,11 +131,11 @@
       autoFill: { on: (c.autoFill?.on ?? d.autoFill.on) !== false, waitSec: int(c.autoFill?.waitSec, 3, 600, d.autoFill.waitSec) },
       comment: { on: c.comment?.on !== false, points: int(c.comment?.points, 1, 1000, d.comment.points), quietSec: int(c.comment?.quietSec, 0, 3600, d.comment.quietSec) },
       wish: { on: c.wish?.on !== false, users: int(c.wish?.users, 1, 100, d.wish.users) },
-      finale: { on: c.finale?.on !== false, sec: int(c.finale?.sec, 5, 600, d.finale.sec) },
+      finale: { on: (c.finale?.on ?? d.finale.on) !== false, sec: int(c.finale?.sec, 5, 600, d.finale.sec) },
       chat: { on: c.chat?.on !== false, block: String(c.chat?.block ?? '').slice(0, 1000) },
-      follow: { on: c.follow?.on !== false, points: int(c.follow?.points, 1, 100000, d.follow.points) },
-      likes: { on: c.likes?.on !== false, every: int(c.likes?.every, 10, 1000000, d.likes.every), points: int(c.likes?.points, 1, 100000, d.likes.points) },
-      taps: { on: c.taps?.on !== false, every: int(c.taps?.every, 10, 100000, d.taps.every), points: int(c.taps?.points, 1, 1000, d.taps.points), max: int(c.taps?.max, 1, 1000, d.taps.max) },
+      follow: { on: (c.follow?.on ?? d.follow.on) !== false, points: int(c.follow?.points, 1, 100000, d.follow.points) },
+      likes: { on: (c.likes?.on ?? d.likes.on) !== false, every: int(c.likes?.every, 10, 1000000, d.likes.every), points: int(c.likes?.points, 1, 100000, d.likes.points) },
+      taps: { on: (c.taps?.on ?? d.taps.on) !== false, every: int(c.taps?.every, 10, 100000, d.taps.every), points: int(c.taps?.points, 1, 1000, d.taps.points), max: int(c.taps?.max, 1, 1000, d.taps.max) },
       welcome: { on: c.welcome?.on !== false },
       music: { on: c.music?.on !== false, volume: int(c.music?.volume, 0, 100, d.music.volume), minSec: int(c.music?.minSec, 0, 300, d.music.minSec) },
       sim: { on: c.sim?.on !== false, tempo: int(c.sim?.tempo, 1, 3, 2) },
@@ -170,6 +172,7 @@
   }
   // Gespeicherte Einstellungen von früher: alte Standardwerte werden auf die neuen gehoben
   function load() { try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && !c.v && c.roundSec === 180) c.roundSec = 300; if (c && !(c.v >= 4) && c.music?.minSec === 12) c.music.minSec = 0; if (c && !(c.v >= 5)) swapOld(c); if (c && !(c.v >= 6) && globalThis.LIVE) { delete c.shark; delete c.autoFill; }
+    if (c && !(c.v >= 8) && globalThis.LIVE) for (const k of ['finale', 'follow', 'likes', 'taps']) delete c[k]?.on;
     if (c && !(c.v >= 7)) { // nie geänderte Tabelle bekommt die neuen Länder, sonst wird nur das fehlende Geschenk ersetzt
       if (c.columns?.map(k => k.team).join() === 'DE,AT,CH,TR,IT,FR,PL,ES' && c.columns.every((k, i) => k.gifts.every((g, j) => !g.img && (g.name === SETS[i][j].name || g.name === 'Football')))) delete c.columns;
       else for (const k of c.columns ?? []) for (const g of k?.gifts ?? []) if (g?.name === 'Football' && !g.img) g.name = 'Basketball';
