@@ -131,9 +131,9 @@ globalThis.SnakeEngine = class {
     this.likes.delete(user); this.likes.set(user, sum % this.cfg.likesPerApple); if (this.likes.size > 5000) this.likes.delete(this.likes.keys().next().value);
     if (n && this.queue.length < 600) { this.add('apfel', 'klein', n, user, pic, 1, { like: true }); this.bus.emit('snake:free', { kind: 'likes', user, pic, count: n }); }
   }
-  // Kommentar „Apfel“ oder „Bombe“: kostenlos, je Zuschauer nur alle paar Sekunden. Abschaltbar mit chatPlay: false
+  // Kommentar „Apfel“ oder „Bombe“: kostenlos, je Zuschauer nur alle paar Sekunden. Nur mit chatPlay.on
   chat({ user, text, pic }) {
-    const o = this.cfg.chatPlay; if (!o) return; const t = String(text ?? '').trim().toLowerCase(), b = /bomb|💣/.test(t) || /^b+[!. ]*$/.test(t), a = /[aä]pfel|apple|🍎/.test(t) || /^a+[!. ]*$/.test(t); if (a === b) return;
+    const o = this.cfg.chatPlay; if (!o.on) return; const t = String(text ?? '').trim().toLowerCase(), b = /bomb|💣/.test(t) || /^b+[!. ]*$/.test(t), a = /[aä]pfel|apple|🍎/.test(t) || /^a+[!. ]*$/.test(t); if (a === b) return;
     user = this.name(user); if (this.clock - (this.wrote.get(user) ?? -1e9) < o.everyMs || this.queue.length > 600) return;
     this.wrote.delete(user); this.wrote.set(user, this.clock); if (this.wrote.size > 5000) this.wrote.delete(this.wrote.keys().next().value);
     b ? this.add('bombe', 'klein', 1, user, pic, o.bomb, { chat: true }) : this.add('apfel', 'klein', o.apples, user, pic); this.bus.emit('snake:free', { kind: 'chat', item: b ? 'bombe' : 'apfel', user, pic, count: b ? 1 : o.apples });
@@ -144,7 +144,7 @@ globalThis.SnakeEngine = class {
   }
 };
 globalThis.SNAKE = {
-  w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, fuseMs: 3500, breakMs: 7000, max: { apfel: 130, bombe: 24 }, likesPerApple: 20, followApples: 10, chatPlay: { everyMs: 8000, apples: 2, bomb: 5 }, // Kommentare „Apfel“ und „Bombe“ statt Geschenktabelle; false zeigt wieder die Geschenke
+  w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, fuseMs: 3500, breakMs: 7000, max: { apfel: 130, bombe: 24 }, likesPerApple: 20, followApples: 10, chatPlay: { on: false, everyMs: 8000, apples: 2, bomb: 5 }, // Kommentare „Apfel“ und „Bombe“ statt Geschenktabelle, solange keine Geschenke möglich sind
   showRules: true, // false blendet die Like- und Follow-Regel im Bild aus
   wave: { everyMs: 15000, apples: 4 },
   // [Stück, Wirkung je Stück]

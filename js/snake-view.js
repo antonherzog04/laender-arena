@@ -164,7 +164,7 @@
       pill(36, 170, '#5fa83c'); pill(604, 170, '#8d1f4a'); for (const [x, label, v] of [[121, 'Wins', e.wins.apfel], [689, 'Losses', e.wins.bombe]]) { this.text(label, x, 142, 28, '#ffe9a8', { max: 140 }); this.text(fmt(v), x, 177, 46, '#fff', { max: 140 }); }
       this.text('Länge ' + fmt(n), 405, 146, 62, '#ffffff', { max: 350, line: 14 }); this.text(`Rekord ${fmt(Math.max(e.best, e.top))}`, 405, 198, 30, '#ffd9a8', { max: 350, font: 'Nunito, Arial, sans-serif', line: 8 });
       this.keys();
-      const play = this.cfg.chatPlay; if (play) [['apfel', 'APFEL', '#5fa83c', 26], ['bombe', 'BOMBE', '#8d1f4a', 415]].forEach(([kind, word, bg, x]) => {
+      const play = this.cfg.chatPlay.on && this.cfg.chatPlay; if (play) [['apfel', 'APFEL', '#5fa83c', 26], ['bombe', 'BOMBE', '#8d1f4a', 415]].forEach(([kind, word, bg, x]) => {
         const bomb = kind === 'bombe', pop = this.pops?.['chat' + kind] > this.t - 300 ? 8 : 0; this.rr(c, x - pop / 2, 236 - pop / 2, 381 + pop, 128 + pop, 30, INK); this.rr(c, x + 6, 242, 369, 116, 25, bg); this.text('Kommentiere', x + 24, 268, 28, '#ffe9a8', { align: 'left', font: 'Nunito, Arial, sans-serif' }); this.text(word, x + 24, 318, 60, '#fff', { align: 'left', line: 10, max: 210 });
         bomb ? this.bomb(x + 302, 286, 1.05, 'klein') : this.apple(x + 306, 288, 1.0, 'klein'); this.text((bomb ? '−' : '+') + fmt(bomb ? play.bomb : play.apples), x + 338, 330, 40, '#ffe14d', { line: 10 });
       });
@@ -177,7 +177,7 @@
       if (this.cfg.showRules) this.rules();
       const by = Y0 + this.cfg.h * S + 64, age = Math.min(1, (this.t - this.msg.at) / 180), who = this.msg.who; c.save(); c.translate(540, by); c.scale(0.9 + 0.1 * ease(age), 0.9 + 0.1 * ease(age)); this.rr(c, -504, -40, 1008, 80, 40, INK);
       c.font = TEXT; const w = Math.min(860, c.measureText(this.msg.text).width); if (who) c.drawImage(this.face({ user: who }), -w / 2 - 46, -34, 68, 68); this.text(this.msg.text, who ? 34 : 0, 2, 34, '#fff', { max: 860, font: 'Nunito, Arial, sans-serif' }); c.restore();
-      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', this.cfg.chatPlay ? 'Apfel oder Bombe? Schreib es in den Chat' : 'Team Apfel oder Team Bombe?'][this.no % 3]); }
+      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', this.cfg.chatPlay.on ? 'Apfel oder Bombe? Schreib es in den Chat' : 'Team Apfel oder Team Bombe?'][this.no % 3]); }
       this.chat(30, by + 50, 474, 326);
       // Bestenlisten rechts daneben
       [['apfel', 'Helfer', '#3f7a26', 516], ['bombe', 'Saboteure', '#8d1f4a', 786]].forEach(([kind, title, bg, x]) => {
