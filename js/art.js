@@ -57,11 +57,44 @@
     kaffee(c) { inked(c, shape('M22 34H78L70 92H30Z'), '#fff', 6); inked(c, shape('M16 22H84V36H16Z'), '#8a4f2a', 6); inked(c, shape('M25 52H75L72 74H28Z'), '#c98b54', 5); },
     corgi(c) { inked(c, shape('M14 8L42 26H58L86 8L84 52Q82 90 50 90Q18 90 16 52Z'), '#f2a04a', 6); fill(c, '#fff', shape('M44 28H56L62 56Q76 62 68 78Q50 92 32 78Q24 62 38 56Z')); [33, 67].forEach(x => fill(c, INK, oval(x, 50, 5))); fill(c, INK, oval(50, 62, 8, 6)); fill(c, '#ff7f9f', oval(50, 77, 6, 8)); },
     auto(c) { inked(c, shape('M6 70V52L26 46Q38 24 60 28Q74 30 80 48L94 54V70Z'), '#ff4f4f', 6); inked(c, shape('M34 46Q42 34 56 36L62 47Z'), '#c9f1ff', 5); [27, 74].forEach(x => { inked(c, oval(x, 72, 12), '#4b5a78', 6); fill(c, '#fff', oval(x, 72, 4)); }); },
+    regenbogen(c) { [['#f0433f', 42], ['#ffc928', 32], ['#6fd069', 22], ['#58a8ff', 12]].forEach(([k, r], i) => { const p = shape(`M${50 - r} 74A${r} ${r} 0 0 1 ${50 + r} 74`); if (!i) line(c, 22, p); line(c, 11, p, k); }); [18, 82].forEach(x => inked(c, oval(x, 78, 15, 10), '#fff', 5)); },
+    gitarre(c) { line(c, 18, shape('M56 44L84 14')); line(c, 8, shape('M56 44L84 14'), '#8a4f2a'); inked(c, shape('M30 48Q44 34 54 44Q64 54 58 66Q56 92 32 92Q8 90 10 66Q14 52 30 48Z'), '#ff9a3d', 6); fill(c, INK, oval(38, 64, 9)); },
+    pokal(c) { line(c, 8, shape('M26 24Q6 24 12 42Q18 56 32 54M74 24Q94 24 88 42Q82 56 68 54')); inked(c, shape('M26 12H74Q76 58 56 64V76H70V90H30V76H44V64Q24 58 26 12Z'), '#ffc928', 6); fill(c, '#fff3b0', shape('M34 20H42Q42 42 46 52Q36 46 34 20Z')); },
     stern(c) { inked(c, star(50, 53, 44, 0.54), '#ffd52e', 6); [40, 60].forEach(x => fill(c, INK, oval(x, 48, 4, 6))); line(c, 4, shape('M42 60Q50 68 58 60')); },
     diamant(c) { inked(c, shape('M26 18H74L94 42L50 90L6 42Z'), '#58d3ff', 6); line(c, 4, shape('M8 42H92M32 42L50 88L68 42L50 18L32 42'), '#e6fbff'); },
     rakete(c) { inked(c, shape('M40 78L50 98L60 78Z'), '#ffb000', 5); inked(c, shape('M32 50L14 78L36 74ZM68 50L86 78L64 74Z'), '#f0433f', 6); inked(c, shape('M50 4Q74 26 68 78H32Q26 26 50 4Z'), '#fff', 6); inked(c, oval(50, 40, 10), '#58d3ff', 5); },
     paket(c) { inked(c, shape('M14 40H86V88H14Z'), '#2f9ff0', 6); inked(c, shape('M8 26H92V44H8Z'), '#58bcff', 6); fill(c, '#ffe14d', shape('M43 26H57V88H43Z')); line(c, 7, shape('M50 25 Q24 2 22 16 Q24 27 50 25 Q76 2 78 16 Q76 27 50 25'), '#ffb000'); },
   };
+
+  // Wappen und Sonderformen. Ursprung ist die Mitte, Zahlen gelten für 100 = kürzere Seite, W und H sind die halben Maße.
+  const cres = (c, col, bg, x, r, dx) => { fill(c, col, oval(x, 0, r)); fill(c, bg, oval(x + dx, 0, r * 0.8)); };
+  const EM = {
+    adler(c) { fill(c, '#c9962a', shape('M0 -15L4 -12L3 -7L14 -12V8L5 6L6 14H-6L-5 6L-14 8V-12L-3 -7L-4 -13Z')); },
+    siegel(c) { const p = [0, 2, 4, 1, 3].map(i => { const a = -Math.PI / 2 + i * Math.PI * 0.4; return `${Math.cos(a) * 26} ${Math.sin(a) * 26}`; }); line(c, 5, shape(`M${p.join('L')}Z`), '#0b6b3c'); },
+    doppeladler(c) { fill(c, '#1b1b1b', shape('M0 -14L-5 -26L-16 -27L-10 -21L-14 -17L-8 -13L-32 -20L-27 -10L-32 -8L-25 -1L-29 2L-20 7L-9 5L-13 17L-6 13L0 30L6 13L13 17L9 5L20 7L29 2L25 -1L32 -8L27 -10L32 -20L8 -13L14 -17L10 -21L16 -27L5 -26Z')); },
+    kosovo(c) { fill(c, '#e0b23c', shape('M-4 -12L6 -14L10 -4L18 0L14 10L6 12L2 24L-6 16L-16 10L-14 0L-6 -4Z')); for (let i = 0; i < 6; i++) fill(c, '#fff', star(-30 + i * 12, -24 - Math.sin((i + 0.5) / 6 * Math.PI) * 8, 6, 0.42)); },
+    schild(c, W) { c.translate(-W * 0.28, -2); inked(c, shape('M-15 -20H15V4Q14 18 0 24Q-14 18 -15 4Z'), '#d2303d', 3); fill(c, '#fff', shape('M0 -10L4 -15L12 -8V4L5 6L0 16L-5 6L-12 4V-8L-4 -15Z')); fill(c, '#ffc928', shape('M-9 -20L-10 -30L-4 -25L0 -32L4 -25L10 -30L9 -20Z')); },
+    bosnien(c, W) { fill(c, '#ffd21a', shape(`M${-W * 0.36} -50H${W * 0.75}V50Z`)); for (let i = 0; i < 7; i++) fill(c, '#fff', star(-W * 0.52 + i * W * 0.185, -46 + i * 16.5, 8, 0.42)); },
+    schach(c) { for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : '#e2231a'; c.fillRect(-17.5 + i * 7, -17 + j * 7, 7.2, 7.2); } line(c, 3, shape('M-17.5 -17H17.5V18H-17.5Z')); },
+    dreisterne(c, W) { [-0.5, 0, 0.5].forEach(k => fill(c, '#d3202b', star(k * W, 0, 13, 0.42))); },
+    mondrot(c) { fill(c, '#d3202b', new Path2D('M10 -17A23 23 0 1 0 10 17A18 18 0 1 1 10 -17Z')); fill(c, '#d3202b', star(8, 0, 12, 0.42)); },
+    mondkreis(c) { fill(c, '#fff', oval(0, 0, 30)); cres(c, '#e2231a', '#fff', -2, 21, 6); fill(c, '#e2231a', star(7, 0, 11, 0.42)); },
+    zeder(c) { fill(c, '#168a4c', shape('M0 -24L10 -13H5L18 -3H9L25 9H4V22H-4V9H-25L-9 -3H-18L-5 -13H-10Z')); },
+    griechen(c, W) { const s = 55.6; c.fillStyle = '#1d63b0'; c.fillRect(-W, -50, s, s); c.fillStyle = '#fff'; c.fillRect(-W, -50 + s * 0.4, s, s * 0.2); c.fillRect(-W + s * 0.4, -50, s * 0.2, s); },
+    portugal(c, W) { c.translate(-W * 0.2, 0); inked(c, oval(0, 0, 20), '#ffd21a', 2); fill(c, '#e2231a', shape('M-11 -12H11V3Q10 13 0 16Q-10 13 -11 3Z')); fill(c, '#fff', shape('M-7 -8H7V2Q6 9 0 11Q-6 9 -7 2Z')); },
+    usa(c, W) { c.fillStyle = '#2b3f7e'; c.fillRect(-W, -50, W * 0.95, 57.2); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) fill(c, '#fff', star(-W + W * 0.95 * (i + 0.5) / 3, -41 + j * 19, 7, 0.42)); },
+    raute(c, W) { fill(c, '#ffd21a', shape(`M0 -40L${W * 0.86} 0L0 40L${-W * 0.86} 0Z`)); fill(c, '#23408f', oval(0, 0, 20)); line(c, 4, shape('M-19 -4Q2 -8 18 8'), '#fff'); },
+    union(c, W) { const d = shape(`M${-W} -50L${W} 50M${W} -50L${-W} 50`), k = shape(`M0 -50V50M${-W} 0H${W}`); line(c, 20, d, '#fff'); line(c, 7, d, '#d3202b'); line(c, 32, k, '#fff'); line(c, 18, k, '#d3202b'); },
+    strahlen(c, W) { const R = 120; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, b = 0.13; fill(c, '#ffd21a', shape(`M0 0L${Math.cos(a - b) * R} ${Math.sin(a - b) * R}L${Math.cos(a + b) * R} ${Math.sin(a + b) * R}Z`)); } fill(c, '#d8232a', oval(0, 0, 19)); fill(c, '#ffd21a', oval(0, 0, 15)); },
+    schwarzstern(c) { fill(c, '#1b1b1b', star(0, 0, 18, 0.42)); },
+    mexiko(c) { fill(c, '#8a5a2b', shape('M0 -16L5 -10L16 -8L8 0L10 10L2 7L-4 14L-6 4L-14 0L-6 -5L-4 -13Z')); line(c, 4, shape('M-14 14Q0 22 14 14'), '#168a4c'); },
+    philippinen(c, W) { fill(c, '#fff', shape(`M${-W} -50L${-W * 0.05} 0L${-W} 50Z`)); fill(c, '#ffc928', star(-W * 0.68, 0, 15, 0.6, 8)); },
+    gelbstern(c) { fill(c, '#ffe14d', star(0, 2, 30, 0.42)); },
+    punkt(c, W) { fill(c, '#e8324f', oval(-W * 0.08, 0, 29)); },
+    maisonne(c) { fill(c, '#f2b22e', star(0, 0, 15, 0.65, 12)); },
+    mondweiss(c, W) { c.translate(W * 0.22, 0); c.rotate(-0.6); cres(c, '#fff', '#12603a', 0, 24, 8); fill(c, '#fff', star(14, 0, 9, 0.42)); },
+  };
+  const EMBLEM = Object.fromEntries(Object.entries(EM).map(([k, draw]) => [k, (c, w, h, m) => { c.scale(m / 100, m / 100); draw(c, w * 50, h * 50); }]));
 
   // Flagge in ein Feld w x h
   function flag(c, f, w, h = w) {
@@ -72,6 +105,7 @@
     if (f.c) rect(f.c, 0, 0, w, h);
     if (f.x === 'kreuz') { rect('#e2231a', 0, 0, w, h); rect('#fff', X - m * 0.1, Y - m * 0.32, m * 0.2, m * 0.64); rect('#fff', X - m * 0.32, Y - m * 0.1, m * 0.64, m * 0.2); }
     if (f.x === 'mond') { rect('#e2231a', 0, 0, w, h); fill(c, '#fff', oval(X - m * 0.07, Y, m * 0.26)); fill(c, '#e2231a', oval(X, Y, m * 0.21)); fill(c, '#fff', star(X + m * 0.2, Y, m * 0.12, 0.42)); }
+    if (f.e) { c.save(); c.translate(X, Y); EMBLEM[f.e](c, w / m, h / m, m); c.restore(); }
     if (f.x === 'sonne') { rect('#fff', 0, 0, w, h); fill(c, '#d5213c', oval(X, Y, m * 0.28)); }
   }
   function flagCard(c, f) { const p = new Path2D(); p.roundRect(5, 5, 98, 66, 14); inside(c, p, () => flag(c, f, 108, 76)); line(c, 7, p, '#fff'); }

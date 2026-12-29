@@ -22,6 +22,35 @@
     ['BG', 'Bulgarien', { h: ['#ffffff', '#149b72', '#d73a26'] }, 'bulgaria'],
     ['IE', 'Irland', { v: ['#189a5e', '#ffffff', '#ff8b3d'] }, 'ireland'],
     ['JP', 'Japan', { x: 'sonne' }, ''],
+    // e: Wappen oder Sonderform, gezeichnet in art.js
+    ['EG', 'Ägypten', { h: ['#d01c2e', '#ffffff', '#222222'], e: 'adler' }, 'egypt aegypten agypten egypte misir masr مصر'],
+    ['MA', 'Marokko', { c: '#c8202f', e: 'siegel' }, 'morocco maroc maroko marokko المغرب'],
+    ['AL', 'Albanien', { c: '#e2231a', e: 'doppeladler' }, 'albania shqiperi shqipëri shqiperia shqipëria shqip'],
+    ['XK', 'Kosovo', { c: '#2a55b0', e: 'kosovo' }, 'kosova'],
+    ['RS', 'Serbien', { h: ['#cf2f3c', '#1d4a8c', '#ffffff'], e: 'schild' }, 'serbia srbija србија'],
+    ['BA', 'Bosnien', { c: '#1f3f9c', e: 'bosnien' }, 'bosnia bosna'],
+    ['HR', 'Kroatien', { h: ['#e2231a', '#ffffff', '#23479c'], e: 'schach' }, 'croatia hrvatska'],
+    ['SY', 'Syrien', { h: ['#168a4c', '#ffffff', '#222222'], e: 'dreisterne' }, 'syria suriye سوريا'],
+    ['DZ', 'Algerien', { v: ['#12803f', '#ffffff'], e: 'mondrot' }, 'algeria algerie algérie الجزائر'],
+    ['TN', 'Tunesien', { c: '#e2231a', e: 'mondkreis' }, 'tunisia tunisie تونس'],
+    ['LB', 'Libanon', { h: ['#e2231a', '#ffffff', '#ffffff', '#e2231a'], e: 'zeder' }, 'lebanon liban لبنان'],
+    ['GR', 'Griechenland', { h: ['#1d63b0', '#ffffff', '#1d63b0', '#ffffff', '#1d63b0', '#ffffff', '#1d63b0', '#ffffff', '#1d63b0'], e: 'griechen' }, 'greece hellas ellada ελλάδα ελλαδα'],
+    ['PT', 'Portugal', { v: ['#14773c', '#14773c', '#e2231a', '#e2231a', '#e2231a'], e: 'portugal' }, ''],
+    ['RU', 'Russland', { h: ['#ffffff', '#2350a8', '#d92b3a'] }, 'russia россия rossiya'],
+    ['US', 'USA', { h: ['#c0283c', '#ffffff', '#c0283c', '#ffffff', '#c0283c', '#ffffff', '#c0283c'], e: 'usa' }, 'amerika america'],
+    ['BR', 'Brasilien', { c: '#179b48', e: 'raute' }, 'brazil brasil'],
+    ['GB', 'England', { c: '#23408f', e: 'union' }, 'großbritannien grossbritannien uk britain'],
+    ['MK', 'Nordmazedonien', { c: '#d8232a', e: 'strahlen' }, 'mazedonien macedonia makedonija македонија'],
+    ['NG', 'Nigeria', { v: ['#148a52', '#ffffff', '#148a52'] }, 'naija'],
+    ['GH', 'Ghana', { h: ['#d52032', '#ffd21a', '#167a45'], e: 'schwarzstern' }, ''],
+    ['PK', 'Pakistan', { v: ['#ffffff', '#12603a', '#12603a', '#12603a'], e: 'mondweiss' }, 'پاکستان'],
+    ['ID', 'Indonesien', { h: ['#e2231a', '#ffffff'] }, 'indonesia'],
+    ['MX', 'Mexiko', { v: ['#12704a', '#ffffff', '#cf2033'], e: 'mexiko' }, 'mexico méxico'],
+    ['PH', 'Philippinen', { h: ['#2350b0', '#d3202f'], e: 'philippinen' }, 'philippines pilipinas pinoy'],
+    ['VN', 'Vietnam', { c: '#da251d', e: 'gelbstern' }, ''],
+    ['BD', 'Bangladesch', { c: '#0f6b4c', e: 'punkt' }, 'bangladesh বাংলাদেশ'],
+    ['AR', 'Argentinien', { h: ['#79b8e8', '#ffffff', '#79b8e8'], e: 'maisonne' }, 'argentina'],
+    ['CO', 'Kolumbien', { h: ['#ffd21a', '#ffd21a', '#23408f', '#d3202f'] }, 'colombia'],
     ['ROT', 'Team Rot', { c: '#f0433f' }, 'rot red'],
     ['BLAU', 'Team Blau', { c: '#2f7bf0' }, 'blau blue'],
     ['GRÜN', 'Team Grün', { c: '#2fae4e' }, 'grün gruen green'],
@@ -40,7 +69,7 @@
     rose: 'Rose', donut: 'Donut', galaxy: 'Galaxy', eis: 'Eis', parfum: 'Parfüm', schwan: 'Schwan', herz: 'Herz', krone: 'Krone', zug: 'Zug',
     gg: 'GG', kranich: 'Kranich', feuerwerk: 'Feuerwerk', torte: 'Torte', kappe: 'Kappe', wal: 'Wal', finger: 'Fingerherz', hut: 'Hut', geld: 'Geld',
     daumen: 'Daumen', brille: 'Brille', motorrad: 'Motorrad', ball: 'Fußball', konfetti: 'Konfetti', loewe: 'Löwe', kaffee: 'Kaffee', corgi: 'Corgi', auto: 'Auto',
-    stern: 'Stern', diamant: 'Diamant', rakete: 'Rakete', paket: 'Paket',
+    regenbogen: 'Regenbogen', gitarre: 'Gitarre', pokal: 'Pokal', stern: 'Stern', diamant: 'Diamant', rakete: 'Rakete', paket: 'Paket',
   };
   // Geschenke je Spalte (klein, mittel, groß): [Symbol, Namen]. Mehrere Namen mit Komma, z. B. deutsch und englisch.
   const SETS = [
@@ -51,26 +80,28 @@
     [['torte', 'Cake Slice'], ['kappe', 'Cap'], ['auto', 'Silver Sports Car']],
     [['stern', 'Starfish'], ['hut', 'Hat and Mustache'], ['geld', 'Money Gun']],
     [['daumen', 'Thumbs Up'], ['brille', 'Sunglasses'], ['motorrad', 'Cafe Racer']],
-    [['ball', 'Football'], ['konfetti', 'Confetti'], ['corgi', 'Corgi Lifeguard']],
-    [['kaffee', 'Coffee'], ['corgi', 'Corgi'], ['auto', 'Sports Car']],
-    [['stern', 'Star'], ['diamant', 'Diamond'], ['rakete', 'Rocket']],
+    [['ball', 'Basketball'], ['konfetti', 'Confetti'], ['corgi', 'Corgi Lifeguard']],
+    [['kaffee', 'Coffee'], ['hut', 'Birthday Hat'], ['pokal', 'Trophy']],
+    [['regenbogen', 'Rainbow'], ['gitarre', 'Guitar'], ['krone', 'Dragon Crown']],
   ].map(col => col.map(([icon, name]) => ({ icon, name })));
 
   const DEFAULTS = {
-    v: 6, roundSec: 300, breakSec: 8, fight: 'blasen', // oder 'nah'
+    v: 7, roundSec: 300, breakSec: 8, fight: 'blasen', // oder 'nah'
     tiers: { klein: { action: 'push', points: 1 }, mittel: { action: 'wurf', points: 10 }, gross: { action: 'welle', points: 100 } },
-    columns: ['DE', 'AT', 'CH', 'TR', 'IT', 'FR', 'PL', 'ES'].map((team, i) => ({ team, gifts: SETS[i] })),
+    columns: ['DE', 'TR', 'UA', 'RU', 'US', 'EG', 'MA', 'PL', 'AL', 'IT'].map((team, i) => ({ team, gifts: SETS[i] })),
     // Mit TikTok-Verbindung kommen Länder nur durch echte Zuschauer
     shark: { on: !globalThis.LIVE, hp: 10, waitSec: 10 },
     autoFill: { on: !globalThis.LIVE, waitSec: 25 },
     comment: { on: true, points: 3, quietSec: 60 }, // Ländername im Chat bringt das Land in die Arena, wenn so lange niemand gespendet hat
+    wish: { on: true, users: 2 }, // So viele Zuschauer müssen ein fehlendes Land schreiben, dann ist es ab der nächsten Runde dabei
+    finale: { on: true, sec: 60 }, // Endspurt: am Ende der Runde zählen Geschenke doppelt
     chat: { on: true, block: '' }, // Chat im Bild, gesperrte Wörter mit Komma
     follow: { on: true, points: 5 }, // Leben für das Land des neuen Followers
     likes: { on: true, every: 2000, points: 10 }, // alle 2.000 Likes: Leben für alle in der Arena
     music: { on: true, volume: 80, minSec: 0 },
     sim: { on: true, tempo: 2 },
   };
-  const ANTHEMS = TEAMS.filter(t => !t.flag.c).map(t => t.id); // music/<id>.mp3, Teamfarben haben keine Hymne
+  const ANTHEMS = TEAMS.filter(t => t.id.length === 2 && t.id !== 'SY').map(t => t.id); // music/<id>.mp3, Teamfarben haben keine Hymne
 
   const KEY = 'arena-live-config-v2', T = Object.keys(TIERS);
   const int = (v, lo, hi, d) => { v = v === '' || v == null ? NaN : Math.round(Number(v)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -88,13 +119,15 @@
     const columns = (Array.isArray(c.columns) ? c.columns : []).filter(k => k && TEAMS.some(t => t.id === k.team) && !used.has(k.team) && used.add(k.team)).slice(0, 10)
       .map(k => ({ team: k.team, gifts: T.map((_, i) => ({ icon: ICONS[k.gifts?.[i]?.icon] ? k.gifts[i].icon : 'paket', name: String(k.gifts?.[i]?.name ?? '').trim().slice(0, 60), ...(okImg(k.gifts?.[i]?.img) && { img: k.gifts[i].img }) })) }));
     return {
-      v: 6, roundSec: int(c.roundSec, 10, 3600, d.roundSec), breakSec: int(c.breakSec, 3, 120, d.breakSec),
+      v: 7, roundSec: int(c.roundSec, 10, 3600, d.roundSec), breakSec: int(c.breakSec, 3, 120, d.breakSec),
       fight: c.fight === 'nah' ? 'nah' : 'blasen',
       tiers: Object.fromEntries(T.map(t => [t, { action: ACTIONS[c.tiers?.[t]?.action] ? c.tiers[t].action : d.tiers[t].action, points: int(c.tiers?.[t]?.points, 1, 100000, d.tiers[t].points) }])),
       columns: columns.length >= 2 ? columns : d.columns,
       shark: { on: (c.shark?.on ?? d.shark.on) !== false, hp: int(c.shark?.hp, 1, 10000, d.shark.hp), waitSec: int(c.shark?.waitSec, 3, 600, d.shark.waitSec) },
       autoFill: { on: (c.autoFill?.on ?? d.autoFill.on) !== false, waitSec: int(c.autoFill?.waitSec, 3, 600, d.autoFill.waitSec) },
       comment: { on: c.comment?.on !== false, points: int(c.comment?.points, 1, 1000, d.comment.points), quietSec: int(c.comment?.quietSec, 0, 3600, d.comment.quietSec) },
+      wish: { on: c.wish?.on !== false, users: int(c.wish?.users, 1, 100, d.wish.users) },
+      finale: { on: c.finale?.on !== false, sec: int(c.finale?.sec, 5, 600, d.finale.sec) },
       chat: { on: c.chat?.on !== false, block: String(c.chat?.block ?? '').slice(0, 1000) },
       follow: { on: c.follow?.on !== false, points: int(c.follow?.points, 1, 100000, d.follow.points) },
       likes: { on: c.likes?.on !== false, every: int(c.likes?.every, 10, 1000000, d.likes.every), points: int(c.likes?.points, 1, 100000, d.likes.points) },
@@ -105,8 +138,20 @@
   // Geschenkname -> Land, Stufe, Symbol
   // Geschenkliste von TikTok (nur mit Verbindung): Name, Preis in Coins, Bild
   const live = new Map();
-  const setLive = list => list.forEach(g => { const k = g.name.toLowerCase(); live.set(k, { ...g, data: live.get(k)?.data }); });
+  const setLive = list => list.forEach(g => { const k = g.name.trim().toLowerCase(); live.set(k, { ...g, data: live.get(k)?.data }); });
   const liveGift = name => live.get(String(name ?? '').trim().toLowerCase());
+  // Gibt es ein Geschenk im eigenen Live nicht, nimmt das Spiel ein echtes, das etwa gleich viel kostet.
+  function repair(c) {
+    if (!live.size) return;
+    const real = g => names(g.name).some(n => live.get(n)?.img), used = new Set(c.columns.flatMap(k => k.gifts.flatMap(g => names(g.name))));
+    T.forEach((_, i) => {
+      const cells = c.columns.map(k => k.gifts[i]), have = cells.flatMap(g => names(g.name).map(n => live.get(n)?.coins).filter(Boolean)).sort((a, b) => a - b), goal = have[have.length >> 1] ?? [1, 99, 500][i];
+      for (const g of cells) if (g.name && !g.img && !real(g)) {
+        const pick = [...live.values()].filter(l => l.img && l.coins > 0 && !l.name.includes(',') && !used.has(l.name.trim().toLowerCase())).sort((a, b) => Math.abs(a.coins - goal) - Math.abs(b.coins - goal))[0];
+        if (pick) { g.name = pick.name.trim(); used.add(g.name.toLowerCase()); }
+      }
+    });
+  }
   // Bild eines Geschenks: eigenes, sonst das echte von TikTok, sonst keins (dann gilt das gezeichnete Symbol)
   const picture = g => g.img ?? names(g.name).map(n => liveGift(n)?.data).find(Boolean);
   function findGift(c, name) {
@@ -120,7 +165,12 @@
     for (const k of c.columns ?? []) for (const g of k?.gifts ?? []) if (swap[g?.name] && !g.img) [g.icon, g.name] = swap[g.name];
   }
   // Gespeicherte Einstellungen von früher: alte Standardwerte werden auf die neuen gehoben
-  function load() { try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && !c.v && c.roundSec === 180) c.roundSec = 300; if (c && !(c.v >= 4) && c.music?.minSec === 12) c.music.minSec = 0; if (c && !(c.v >= 5)) swapOld(c); if (c && !(c.v >= 6) && globalThis.LIVE) { delete c.shark; delete c.autoFill; } return clean(c); } catch { return clean(null); } }
+  function load() { try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && !c.v && c.roundSec === 180) c.roundSec = 300; if (c && !(c.v >= 4) && c.music?.minSec === 12) c.music.minSec = 0; if (c && !(c.v >= 5)) swapOld(c); if (c && !(c.v >= 6) && globalThis.LIVE) { delete c.shark; delete c.autoFill; }
+    if (c && !(c.v >= 7)) { // nie geänderte Tabelle bekommt die neuen Länder, sonst wird nur das fehlende Geschenk ersetzt
+      if (c.columns?.map(k => k.team).join() === 'DE,AT,CH,TR,IT,FR,PL,ES' && c.columns.every((k, i) => k.gifts.every((g, j) => !g.img && (g.name === SETS[i][j].name || g.name === 'Football')))) delete c.columns;
+      else for (const k of c.columns ?? []) for (const g of k?.gifts ?? []) if (g?.name === 'Football' && !g.img) g.name = 'Basketball';
+    }
+    return clean(c); } catch { return clean(null); } }
   function save(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); return true; } catch { return false; } } // ohne Speicher läuft es trotzdem
 
   // Was im Bild erscheint: keine Links, keine groben Beleidigungen
@@ -130,5 +180,5 @@
   const chatText = (c, s) => { s = String(s ?? '').replace(/(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|de|net|org|gg|me|ly|io|ru|link|shop)\b\S*/gi, '').replace(/\s+/g, ' ').replace(/(.)\1{4,}/gu, '$1$1$1').trim().slice(0, 120); return isBad(c, s) ? '' : s; };
 
   const SHARK = { id: 'HAI', name: 'Hai' };
-  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, liveGift, picture, nick, chatText, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
+  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, repair, liveGift, picture, nick, chatText, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
 })();

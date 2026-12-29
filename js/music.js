@@ -7,7 +7,7 @@ globalThis.Music = class {
     this.files = new Map(); this.pos = {}; // vorab geladene Hymnen und die Stelle, an der jede zuletzt stand
     bus.on('state', d => { const top = d.fighters.find(f => this.has(f.id)); if (top) this.lead(top.id); })
       .on('round:end', d => { if (this.has(d.winner)) { this.lead(d.winner); if (this.cfg().music.on && this.current !== d.winner) this.play(d.winner); } })
-      .on('config', () => this.apply());
+      .on('config', () => this.apply()).on('wish', () => this.cfg().music.on && this.preload());
     // Hymne zu Ende: weiter mit dem Land, das jetzt führt
     this.audio.addEventListener('ended', () => this.play(this.want ?? this.current));
     this.audio.addEventListener('error', () => { this.failedAt = performance.now(); });

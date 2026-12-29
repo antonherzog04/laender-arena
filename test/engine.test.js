@@ -1,9 +1,11 @@
 // Start: node --test test/engine.test.js
 const test = require('node:test'), eq = require('node:assert').strictEqual;
 require('../js/config.js'); require('../js/bus.js'); require('../js/engine.js');
+// Feste Tabelle, damit die Regeln unabhängig von der Standard-Aufstellung geprüft werden
+const COLS = () => ['DE', 'AT', 'CH', 'TR', 'IT', 'FR', 'PL', 'ES'].map((team, i) => ({ team, gifts: Conf.SETS[i] }));
 function setup(over = {}, rnd = () => 0.6) {
-  const cfg = Conf.clean({ ...Conf.DEFAULTS, roundSec: 180, comment: { on: false }, ...over }), bus = new Bus(), log = [];
-  for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join', 'visit']) bus.on(t, d => log.push([t, d]));
+  const cfg = Conf.clean({ ...Conf.DEFAULTS, columns: COLS(), roundSec: 180, comment: { on: false }, finale: { on: false }, ...over }), bus = new Bus(), log = [];
+  for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join', 'visit', 'captain', 'finale', 'wish', 'wished']) bus.on(t, d => log.push([t, d]));
   const e = new Engine(bus, () => cfg, rnd); e.start();
   return { e, bus, cfg, all: t => log.filter(l => l[0] === t).map(l => l[1]), last: t => log.filter(l => l[0] === t).at(-1)?.[1], g: (gift, count = 1, user = 'a') => bus.emit('gift', { user, gift, count }), hp: id => e.fighters.get(id)?.hp };
 }
@@ -28,7 +30,7 @@ test('Siege sammeln sich an und lassen sich löschen', () => { const { e, bus, g
 test('Pause hält alles an, Geschenke zählen danach', () => { const { e, bus, g, hp } = setup(); g('Rose'); g('GG'); bus.emit('cmd:pause'); g('Rose'); e.tick(5000); eq(e.left, 180000); eq(hp('DE'), 1); bus.emit('cmd:pause'); eq(hp('DE'), 2); });
 test('Unbekanntes Geschenk geht ans Land aus dem Kommentar', () => { const { bus, g, hp } = setup(); bus.emit('chat', { user: 'x', text: 'Los Frankreich!!' }); g('Irgendwas', 1, 'x'); eq(hp('FR'), 1); });
 test('Leere Runde hat keinen Sieger', () => { const { e, last } = setup(); e.end(); eq(last('round:end').winner, null); });
-test('Kaputte Konfiguration wird repariert', () => { const c = Conf.clean({ roundSec: '', columns: [{ team: 'DE' }, { team: 'DE' }, { team: 'AT', gifts: [{ icon: '?', name: 5 }] }], tiers: { klein: { points: -4 } } }); eq(c.roundSec, 300); eq(c.columns.length, 2); eq(c.columns[1].gifts[0].name, '5'); eq(c.columns[1].gifts[2].icon, 'paket'); eq(c.tiers.klein.points, 1); eq(Conf.clean({}).columns.length, 8); });
+test('Kaputte Konfiguration wird repariert', () => { const c = Conf.clean({ roundSec: '', columns: [{ team: 'DE' }, { team: 'DE' }, { team: 'AT', gifts: [{ icon: '?', name: 5 }] }], tiers: { klein: { points: -4 } } }); eq(c.roundSec, 300); eq(c.columns.length, 2); eq(c.columns[1].gifts[0].name, '5'); eq(c.columns[1].gifts[2].icon, 'paket'); eq(c.tiers.klein.points, 1); eq(Conf.clean({}).columns.length, 10); });
 test('Schuss trifft nur das Ziel', () => { const { e, bus, g, hp } = setup(); g('Rose', 5); g('GG', 5); e.tick(2000); bus.emit('fight', { a: 'DE', b: 'TR', shot: true }); eq(hp('TR'), 4); eq(hp('DE'), 5); });
 test('Nicht zugeordnetes Geschenk zählt nach Preis', () => { const { bus, e, hp } = setup(); bus.emit('chat', { user: 'a', text: 'Polen' }); bus.emit('gift', { user: 'a', gift: 'Lion', coins: 29999, count: 1 }); eq(hp('PL'), 2999); });
 test('Ohne Zuschauer wird fast immer gekämpft und es gibt einen Sieger', () => {
@@ -58,4 +60,28 @@ test('Ein Land allein: Zeit läuft, kein Gegner kommt, am Ende gewinnt es', () =
   const { e, g, last } = setup({ autoFill: { on: false }, shark: { on: false } });
   e.tick(600000); eq(e.left, 180000); eq(e.phase, 'wait'); g('Rose', 5); eq(e.phase, 'run'); e.tick(100000); eq(e.left, 80000); eq(e.fighters.size, 1);
   e.tick(80000); eq(last('round:end').winner, 'DE'); e.tick(8000); eq(e.round, 2); eq(e.phase, 'run'); eq(e.fighters.size, 1);
+});
+test('Endspurt: Geschenke zählen am Ende doppelt', () => {
+  const { e, g, hp, all } = setup({ autoFill: { on: false }, shark: { on: false }, finale: { on: true, sec: 60 } });
+  g('Rose', 5); e.tick(119000); g('Rose'); eq(hp('DE'), 6); e.tick(1000); eq(all('finale').length, 1); g('Rose', 2); eq(hp('DE'), 10); e.tick(5000); eq(all('finale').length, 1);
+  e.tick(55000); e.tick(8000); eq(e.factor, 1); g('Rose'); eq(hp('DE'), 2);
+});
+test('Der beste Helfer steht am Land und wird überholt', () => {
+  const { e, g, all, last } = setup({ autoFill: { on: false }, shark: { on: false } });
+  g('Rose', 5, 'Mia'); eq(last('captain').user, 'Mia'); g('Rose', 5, 'Ben'); eq(all('captain').length, 1); g('Rose', 1, 'Ben'); eq(last('captain').user, 'Ben'); eq(last('captain').old, 'Mia');
+  g('GG', 1, 'Emre'); eq(last('captain').team, 'TR'); e.tick(180000); e.tick(8000); eq(last('enter').captain, 'Ben'); g('Rose', 1, 'Mia'); eq(last('captain').user, 'Mia');
+});
+test('Wunschland ersetzt in der nächsten Runde ein ungenutztes Land', () => {
+  const { e, bus, g, hp, cfg, all, last } = setup({ autoFill: { on: false }, shark: { on: false } }), c = (user, text) => bus.emit('chat', { user, text });
+  g('Rose', 5); c('a', 'Spanien'); c('a', 'Ägypten'); c('a', 'egypt'); eq(all('wished').length, 1); c('b', 'مصر'); eq(last('wished').count, 2); eq(cfg.columns.some(k => k.team === 'EG'), false);
+  e.tick(180000); e.tick(8000); eq(last('wish').team, 'EG'); eq(last('wish').old, 'PL'); eq(cfg.columns.length, 8); g('Thumbs Up', 3); eq(hp('EG'), 3);
+});
+test('Fehlende Geschenke werden durch echte mit ähnlichem Preis ersetzt', () => {
+  const c = Conf.clean({ columns: COLS().slice(0, 3) }), img = 'https://x/y'; c.columns[2].gifts[0].name = 'Gibt es nicht';
+  Conf.setLive([['Rose', 1], ['Ice Cream Cone', 1], ['Tulip', 1], ['Doughnut', 30], ['Perfume', 20], ['Rosa', 10], ['Little Crown', 99], ['Galaxy', 1000], ['Swan', 699], ['Train', 899]].map(([name, coins], id) => ({ id, name, coins, img })));
+  Conf.repair(c); eq(c.columns[2].gifts[0].name, 'Tulip'); eq(c.columns[0].gifts[0].name, 'Rose'); eq(c.columns[2].gifts[1].name, 'Little Crown'); Conf.live.clear();
+});
+test('Die ersten fünf Länder ersetzt das Wunschland nie', () => {
+  const { e, bus, g, cfg, all } = setup({ autoFill: { on: false }, shark: { on: false }, wish: { on: true, users: 1 } });
+  ['Starfish', 'Thumbs Up', 'Basketball'].forEach(n => g(n)); bus.emit('chat', { user: 'a', text: 'Mexiko' }); e.tick(180000); e.tick(8000); eq(all('wish').length, 0); eq(cfg.columns[0].team, 'DE');
 });

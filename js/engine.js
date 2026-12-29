@@ -1,12 +1,12 @@
 // Spielregeln, ohne Grafik.
-// Eingang: gift, chat, follow, likes, fight, cmd:*. Ausgang: round:*, state, enter, action, bonus, likes:state, visit, blow, out, join.
+// Eingang: gift, chat, follow, likes, fight, cmd:*. Ausgang: round:*, state, enter, action, bonus, likes:state, visit, captain, finale, wish, wished, blow, out, join.
 globalThis.Engine = class {
   constructor(bus, getConfig, random = Math.random, wins = {}) {
     this.wins = { ...wins }; // Siege je Land, bleiben über alle Runden erhalten
     this.bus = bus; this.cfg = getConfig; this.rnd = random;
     this.phase = 'idle'; this.paused = false; this.round = 0; this.clock = 0; this.left = 0; this.alone = 0;
     this.fighters = new Map(); this.users = new Map(); this.pending = []; this.champion = null; this.lastWinner = null;
-    this.followed = new Set(); this.visits = new Map(); this.likeBase = null; this.likeRoom = null;
+    this.followed = new Set(); this.visits = new Map(); this.wishes = new Map(); this.busy = new Set(); this.likeBase = null; this.likeRoom = null;
     bus.on('cmd:resetwins', () => { this.wins = {}; bus.emit('wins', { wins: {} }); this.state(); });
     bus.on('gift', g => this.gift(g)).on('chat', c => this.chat(c)).on('fight', f => this.fight(f)).on('follow', f => this.follow(f)).on('likes', l => this.likes(l))
       .on('cmd:restart', () => { this.champion = null; this.start(); }).on('cmd:end', () => ['wait', 'run'].includes(this.phase) && this.end())
@@ -19,11 +19,19 @@ globalThis.Engine = class {
   // Neue Runde: Der Champion bleibt mit 1 Leben. Der Countdown startet mit dem ersten Land, auch ohne Gegner.
   start() {
     this.round++; this.phase = 'wait'; this.left = this.cfg().roundSec * 1000; this.alone = 0;
-    this.fighters.clear(); this.fans = new Map();
+    this.grant(); this.fighters.clear(); this.fans = new Map(); this.busy = new Set(); this.finale = false;
+    this.caps = new Map(this.champion?.user ? [[this.champion.id, { user: this.champion.user, points: 0 }]] : []); // wer je Land am meisten geschenkt hat
     this.bus.emit('round:start', { round: this.round, champion: this.champion });
     if (this.champion) this.enter(this.champion.id, 1);
     this.state();
     if (this.paused) this.setPaused(false); else this.flush();
+  }
+  // Wunschland: tauscht das meistgewünschte Land gegen eins, das zuletzt niemand gespielt hat. Die ersten fünf Länder bleiben immer, ebenso die Geschenke der Spalte.
+  grant() {
+    const c = this.cfg(), [id, users] = [...this.wishes].sort((a, b) => b[1].size - a[1].size)[0] ?? [];
+    if (!id || !c.wish.on || users.size < c.wish.users) return;
+    const col = c.columns.findLast((k, i) => i >= 5 && !this.busy.has(k.team) && k.team !== this.champion?.id); if (!col) return;
+    const old = col.team; col.team = id; this.wishes.delete(id); this.bus.emit('wish', { team: id, old });
   }
   setPaused(p) { this.paused = p; this.bus.emit('round:pause', { paused: p }); if (!p) this.flush(); }
   // Geschenke aus Pause und Siegerehrung gehen nicht verloren.
@@ -34,9 +42,12 @@ globalThis.Engine = class {
     this.clock += ms;
     if (this.phase !== 'wait') this.left = Math.max(0, this.left - ms);
     if (this.left === 0) return this.phase === 'run' ? this.end() : this.start();
+    if (this.phase === 'run' && !this.finale && this.factor > 1) { this.finale = true; this.bus.emit('finale', { factor: this.factor }); }
     if (this.phase !== 'end') this.fillArena(ms);
     this.bus.emit('round:tick', { round: this.round, phase: this.phase, left: this.left, alone: this.countries().length < 2, chatOpen: this.chatOpen });
   }
+  // Endspurt: höchstens das letzte Drittel der Runde
+  get factor() { const c = this.cfg(); return c.finale.on && this.phase === 'run' && this.left <= Math.min(c.finale.sec, c.roundSec / 3) * 1000 ? 2 : 1; }
   // Fehlt ein Gegner, kommt erst der Hai und später ein Land von selbst.
   fillArena(ms) {
     const c = this.cfg(), list = this.countries();
@@ -55,7 +66,7 @@ globalThis.Engine = class {
 
   enter(id, hp) {
     const f = { id, hp, max: hp, gifted: 0, since: this.clock, safe: this.clock + 1500, frozen: 0, champion: this.champion?.id === id, wins: this.wins[id] ?? 0 };
-    this.fighters.set(id, f); this.bus.emit('enter', { ...f });
+    this.fighters.set(id, f); this.bus.emit('enter', { ...f, captain: this.caps.get(id)?.user });
     if (this.phase === 'wait' && this.countries().length) { this.phase = 'run'; this.bus.emit('round:go', { round: this.round }); }
     return f;
   }
@@ -92,6 +103,7 @@ globalThis.Engine = class {
       this.wins[best.id] = (this.wins[best.id] ?? 0) + 1; this.bus.emit('wins', { wins: { ...this.wins } });
       for (const [k, points] of this.fans) { const [team, user] = JSON.parse(k); if (team === best.id && (!fan || points > fan.points)) fan = { user, points }; }
     } else this.champion = null;
+    if (best && fan) this.champion.user = fan.user; else if (best) this.champion.user = this.caps.get(best.id)?.user;
     this.phase = 'end'; this.left = this.cfg().breakSec * 1000;
     this.bus.emit('round:end', { round: this.round, winner: best?.id ?? null, points: best?.hp ?? 0, wins: best ? this.wins[best.id] : 0, fan });
   }
@@ -134,9 +146,15 @@ globalThis.Engine = class {
     const flags = new Set(); // 🇹🇷 zählt wie TR
     text = String(text ?? '').replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, f => { flags.add([...f].map(x => String.fromCharCode(x.codePointAt(0) - 0x1F1E6 + 65)).join('')); return ' '; });
     const words = text.toLowerCase().match(/[\p{L}]+/gu) ?? [], line = ` ${words.join(' ')} `;
-    const id = this.cfg().columns.map(c => c.team).find(t => { const d = Conf.team(t); return flags.has(t) || [d.name, d.id, ...d.alias].some(a => { a = a.toLowerCase(); return words.length === 1 ? words[0] === a : a.length > 2 && line.includes(` ${a} `); }); });
+    const cols = this.cfg().columns.map(c => c.team), all = Conf.TEAMS.filter(t => !t.flag.c || t.id.length === 2).map(t => t.id), id = [...cols, ...all.filter(t => !cols.includes(t))].find(t => { const d = Conf.team(t); return flags.has(t) || [d.name, d.id, ...d.alias].some(a => { a = a.toLowerCase(); return words.length === 1 ? words[0] === a : a.length > 2 && line.includes(` ${a} `); }); });
     if (!id) return;
     user = this.cleanUser(user);
+    if (!cols.includes(id)) {
+      if (!this.cfg().wish.on) return;
+      const set = this.wishes.get(id) ?? new Set(), n = set.size; if (n < 500) set.add(user); this.wishes.set(id, set);
+      if (set.size > n) this.bus.emit('wished', { team: id, count: set.size, need: this.cfg().wish.users }); return;
+    }
+    this.busy.add(id);
     if (this.users.get(user) !== id) {
       this.users.delete(user); this.users.set(user, id); if (this.users.size > 5000) this.users.delete(this.users.keys().next().value);
       this.bus.emit('join', { user, team: id });
@@ -154,8 +172,8 @@ globalThis.Engine = class {
     const user = this.cleanUser(g.user), ids = c.columns.map(k => k.team);
     let def = Conf.findGift(c, name); // nicht zugeordnete Geschenke zählen nach ihrem Preis
     if (!def) { const fav = this.users.get(user), weak = this.ranking().at(-1)?.id, coins = Math.max(0, Number(g.coins) || 0); def = { tier: coins >= 400 ? 'gross' : coins >= 15 ? 'mittel' : 'klein', icon: 'paket', img: Conf.liveGift(name)?.data, team: ids.includes(fav) ? fav : weak ?? ids[0], points: Math.floor(coins / 10) }; }
-    const { action, points: tierPoints } = c.tiers[def.tier], base = Math.max(tierPoints, def.points ?? 0), count = Math.min(9999, Math.max(1, Math.floor(Number(g.count)) || 1)), points = base * count;
-    const f = this.fighters.get(def.team) ?? this.enter(def.team, 0), hits = []; let ms = 0;
+    const { action, points: tierPoints } = c.tiers[def.tier], base = Math.max(tierPoints, def.points ?? 0), count = Math.min(9999, Math.max(1, Math.floor(Number(g.count)) || 1)), points = base * count * this.factor;
+    this.busy.add(def.team); const f = this.fighters.get(def.team) ?? this.enter(def.team, 0), hits = []; let ms = 0;
     f.hp = Math.min(9999999, f.hp + points); f.max = Math.max(f.max, f.hp); f.gifted += points; f.safe = Math.max(f.safe, this.clock + 1500);
     const rivals = [...this.fighters.values()].filter(x => x !== f).sort((a, b) => b.hp - a.hp);
     const hit = (x, n) => { const blocked = x.safe > this.clock; hits.push({ team: x.id, blocked, loss: blocked ? 0 : this.hurt(x, Math.max(1, Math.round(n))) }); };
@@ -164,6 +182,8 @@ globalThis.Engine = class {
     if (action === 'schild') { ms = 15000; f.safe = this.clock + ms; }
     if (action === 'eis') { ms = 5000; rivals.forEach(x => { x.frozen = this.clock + ms; hits.push({ team: x.id, blocked: false, loss: 0 }); }); }
     const key = JSON.stringify([f.id, user]); this.fans.set(key, (this.fans.get(key) ?? 0) + points);
+    const cap = this.caps.get(f.id), sum = this.fans.get(key);
+    if (!cap || cap.user === user || sum > cap.points) { this.caps.set(f.id, { user, points: sum }); if (cap?.user !== user) this.bus.emit('captain', { team: f.id, user, old: cap?.user }); }
     this.bus.emit('action', { user, gift: name, icon: def.icon, img: def.img, tier: def.tier, action, count, team: f.id, points, hits, ms });
     rivals.forEach(x => this.check(x, f)); this.state();
   }

@@ -44,7 +44,9 @@ globalThis.ArenaScene = class extends Phaser.Scene {
       .on('join', d => this.live(`${this.nick(d.user)} ist im Team ${Conf.team(d.team).name.replace('Team ', '')}`))
       .on('chat', d => { const text = Conf.chatText(this.cfg(), d.text); if (text) this.say(d.user, text); })
       .on('visit', d => this.live(`${this.nick(d.user)} bringt ${Conf.team(d.team).name} in die Arena!`)).on('config', () => { this.drawTable(); this.drawBonus(); this.placeChat(); })
-      .on('likes:state', d => this.drawBonus(d)).on('bonus', d => this.onBonus(d));
+      .on('wish', d => { this.drawTable(); this.live(`Neu dabei: ${Conf.team(d.team).name}!`); })
+      .on('wished', d => { const n = Conf.team(d.team).name, rest = d.need - d.count; this.live(rest > 0 ? `${n} gewünscht! Noch ${rest}× schreiben, dann ist es dabei` : `${n} kommt in der nächsten Runde dazu!`); })
+      .on('captain', d => this.onCaptain(d)).on('finale', d => this.onFinale(d)).on('likes:state', d => this.drawBonus(d)).on('bonus', d => this.onBonus(d));
     this.bus.emit('scene:ready');
   }
   pool(n, make) { return Array.from({ length: n }, () => make().setVisible(false)); }
@@ -54,7 +56,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   // ---------- Feste Anzeigen ----------
   makeHud() {
     this.table = this.add.container(); this.drawTable();
-    this.liveText = this.add.text(540, 607, 'Schick ein Geschenk und hilf deinem Land!', { ...TEXT, fontSize: 36 }).setOrigin(0.5);
+    this.liveText = this.add.text(540, 607, 'Schick ein Geschenk und hilf deinem Land!', { ...TEXT, fontSize: 36 }).setOrigin(0.5); this.liveIcon = this.add.image(60, 607, 'gift-rose').setScale(0.5).setVisible(false);
     this.likeBox = this.add.graphics(); this.likeText = this.add.text(216, 526, '', { ...HEAD, fontSize: 34 }).setOrigin(0.5); this.likeHeart = this.add.image(48, 526, 'heart').setScale(0.5);
     this.followBox = this.add.graphics(); this.followText = this.add.text(888, 526, '', { ...HEAD, fontSize: 34 }).setOrigin(0.5); this.drawBonus();
     const g = this.add.graphics();
@@ -124,7 +126,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     const g = this.add.graphics(); this.table.add(g);
     Conf.T.forEach((t, i) => {
       const y = 732 + i * 82; g.fillStyle([0x1f6f9c, 0xb8477a, 0x5a3fb8][i]).fillRoundedRect(6, y, 1068, 76, 20);
-      this.table.add(this.fit(this.add.text(60, y + 38, '+' + fmt(c.tiers[t].points), { ...HEAD, fontSize: 40, color: '#ffe14d' }).setOrigin(0.5), 94));
+      this.table.add(this.fit(this.add.text(60, y + 38, '+' + fmt(c.tiers[t].points * (this.finale ?? 1)), { ...HEAD, fontSize: 40, color: '#ffe14d' }).setOrigin(0.5), 94));
     });
     const best = Math.max(0, ...cols.map(col => this.wins?.[col.team] ?? 0));
     cols.forEach((col, k) => {
@@ -147,7 +149,30 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     }
     const key = this.own.get(img); return this.textures.exists(key) ? key : 'gift-' + icon;
   }
-  live(text) { this.fit(this.liveText.setText(text), 1010); }
+  live(text, key) {
+    this.liveAt = this.time.now; this.fit(this.liveText.setText(text), key ? 920 : 1010).setX(key ? 574 : 540);
+    this.liveIcon.setVisible(!!key); if (key) this.liveIcon.setTexture(key).setX(574 - this.liveText.displayWidth / 2 - 40);
+  }
+  // Ist gerade nichts los, steht im Band, was ein Geschenk jetzt bewirkt. Alles aus dem echten Spielstand berechnet.
+  hint() {
+    const c = this.cfg(), k = this.finale ?? 1, list = this.ranks ?? [], lead = list[0]; this.hintNo = (this.hintNo ?? 0) + 1;
+    const gift = (team, need) => { const col = c.columns.find(x => x.team === team); if (!col) return null; for (let i = 0; i < 3; i++) { const g = col.gifts[i], n = Math.ceil(need / (c.tiers[Conf.T[i]].points * k)); if (g.name && (n <= 9 || i === 2)) return { n, key: this.giftKey({ icon: g.icon, img: Conf.picture(g) }) }; } return null; };
+    const away = c.columns.map(x => x.team).filter(t => !this.fighters.has(t)), name = t => Conf.team(t).name;
+    const next = away[this.hintNo % Math.max(1, away.length)], last = list.length > 1 ? list[1 + this.hintNo % (list.length - 1)] : null;
+    const say = [
+      () => { const g = last && gift(last.id, lead.hp - last.hp + 1); if (!g) return false; this.live(`${fmt(g.n)}× schicken und ${name(last.id)} führt!`, g.key); return true; },
+      () => { const f = lead && this.fighters.get(lead.id), who = f?.captain; if (!who) return false; this.live(`${this.nick(who)} führt ${name(lead.id)} an. Wer übernimmt?`); return true; },
+      () => { const g = next && gift(next, 1); if (!g) return false; this.live(lead ? `1× schicken und ${name(next)} greift ${name(lead.id)} an!` : `1× schicken und ${name(next)} betritt die Arena!`, g.key); return true; },
+      () => { this.live('Wer am meisten schenkt, dessen Name steht am Land!'); return true; },
+    ];
+    for (let i = 0; i < say.length; i++) if (say[(this.hintNo + i) % say.length]()) return;
+  }
+  // Name des besten Helfers unter dem Kämpfer
+  onCaptain({ team, user, old }) {
+    const f = this.fighters.get(team); if (!f) return; f.captain = user; this.cut(f.cap, '★ ' + this.nick(user), 250);
+    if (document.hidden) return; this.pulse(f.cap); if (old) this.shout(`${this.nick(user)} übernimmt ${Conf.team(team).name}!`);
+  }
+  onFinale({ factor }) { this.finale = factor; this.drawTable(); this.roundText.setText(`Geschenke ×${factor}`).setColor('#ffe14d'); this.fit(this.roundText, 270); this.timeText.setColor('#ffe14d'); this.shout(`Endspurt! Geschenke ×${factor}`); }
   side(text, team) { const k = text + team; if (k === this.sideKey) return; this.sideKey = k; this.sideBall.setVisible(!!team); if (team) this.sideBall.setTexture('ball-' + team); this.fit(this.sideText.setText(text), team ? 210 : 270).setX(team ? 936 : 906); }
   pulse(o, s = 1) { this.tweens.killTweensOf(o); o.setScale(s); this.tweens.add({ targets: o, scale: s * 1.18, duration: 110, yoyo: true }); }
 
@@ -163,7 +188,8 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   // ---------- Runde ----------
   onStart({ round }) {
     this.winner.setVisible(false); for (const f of this.fighters.values()) this.drop(f); this.fighters.clear(); this.running = true;
-    this.mascot.setMood('ruhig'); this.mascot.rest(); this.roundText.setText(`Runde ${round}`); this.timeText.setColor('#ffffff'); this.shout(`Runde ${round}`);
+    if (this.finale) { this.finale = null; this.drawTable(); } this.ranks = [];
+    this.mascot.setMood('ruhig'); this.mascot.rest(); this.roundText.setScale(1).setColor('#ffffff').setText(`Runde ${round}`); this.timeText.setColor('#ffffff'); this.shout(`Runde ${round}`);
   }
   onPause({ paused }) {
     if (paused && !this.halted) this.haltedAt = this.time.now;
@@ -174,7 +200,9 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     const t = clock(left);
     if (t !== this.shown) { this.shown = t; this.timeText.setText(t); if (phase === 'run' && left <= 10000 && left > 0) { this.timeText.setColor('#ff6b6b'); this.pulse(this.timeText); } }
     const call = alone && phase !== 'end' && !this.cfg().autoFill.on && !this.halted;
-    if (call && chatOpen !== this.callOpen) { this.callOpen = chatOpen; const [a, b] = this.callText.list; a.setText(chatOpen ? 'Schreib dein Land' : 'Gegner gesucht!'); b.setText(chatOpen ? 'in den Chat!' : 'Schick ein Geschenk'); }
+    const solo = this.ranks?.[0]?.id, ck = chatOpen + (solo ?? '');
+    if (call && ck !== this.callKey) { this.callKey = ck; const [a, b] = this.callText.list; this.fit(a.setText(solo ? `Wer stoppt ${Conf.team(solo).name}?` : 'Welches Land gewinnt?'), 560); this.fit(b.setText(chatOpen ? 'Schreib dein Land!' : 'Schick ein Geschenk!'), 560); }
+    if (phase !== 'end' && !this.halted && this.time.now - (this.liveAt ?? 0) > 6000) this.hint();
     if (call !== this.callText.visible) { this.callText.setVisible(call); this.mascot.calling = call; }
     if (phase === 'end') { this.nextText.setText(`Nächste Runde in ${Math.ceil(left / 1000)}`); return; }
     this.mascot.setMood(phase === 'run' && left <= 10000 ? 'nervös' : 'ruhig');
@@ -182,7 +210,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   }
 
   // ---------- Kämpfer ----------
-  onEnter({ id, champion: champ, wins }) {
+  onEnter({ id, champion: champ, wins, captain }) {
     const shark = id === Conf.SHARK.id, im = (k, x, y) => this.add.image(x, y, k), old = this.fighters.get(id); if (old) this.drop(old);
     const gate = Phaser.Utils.Array.GetRandom(GATES), label = this.winLabel(wins);
     const f = { id, shark, x: champ ? CX : gate.x, y: champ ? CY : gate.y, vx: 0, vy: 0, kx: 0, ky: 0, size: 1, boost: 1, hurt: 0, frozen: 0, safe: this.time.now + 1500, next: 0, wait: 0, tx: CX, ty: CY, swing: 0, seed: Math.random() * 6, face: 1 };
@@ -192,8 +220,9 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     f.crown = im('crown', 0, -80).setScale(0.66).setVisible(champ); f.ice = im('ice', 0, 0).setScale(0.9).setVisible(false); f.bubble = im('shield', 0, 0).setScale(0.84);
     f.body = this.add.container(0, 0, [f.footL, f.footR, f.ball, f.eyes, f.buckler, f.weapon, f.crown, f.ice, f.bubble]);
     f.plate = this.add.graphics(); f.name = this.add.text(0, 91, Conf.team(id).name.toUpperCase(), { ...HEAD, fontSize: 28 }).setOrigin(0.5); f.num = this.add.text(0, 124, '', { ...HEAD, fontSize: 34, stroke: Art.INK, strokeThickness: 7 }).setOrigin(0.5);
+    f.captain = captain; f.cap = this.add.text(0, 168, '', { ...HEAD, fontSize: 32, color: '#ffe14d', stroke: Art.INK, strokeThickness: 9 }).setOrigin(0.5); if (captain) this.cut(f.cap, '★ ' + this.nick(captain), 250);
     f.sign = this.add.container(0, -152, champ ? [this.add.graphics().fillStyle(0x17324d).fillRoundedRect(-84, -30, 168, 60, 18).fillStyle(0xe8324f).fillRoundedRect(-78, -24, 156, 48, 13), this.add.text(0, 0, label, { ...HEAD, fontSize: 36, color: '#ffe14d' }).setOrigin(0.5)] : []);
-    f.box = this.add.container(f.x, f.y, [f.shadow, f.body, f.plate, f.name, f.num, f.sign]).setScale(0.2);
+    f.box = this.add.container(f.x, f.y, [f.shadow, f.body, f.plate, f.name, f.num, f.cap, f.sign]).setScale(0.2);
     this.tweens.add({ targets: f.box, scale: 1, duration: 320, ease: 'Back.out' });
     if (!champ) { f.kx = (CX - f.x) * 1.5; f.ky = (CY - f.y) * 1.5; }
     this.ballLayer.add(f.box); this.fighters.set(id, f);
@@ -202,6 +231,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   winLabel(n) { return n === 1 ? '1 SIEG' : `${fmt(n)} SIEGE`; }
   drop(f) { this.tweens.killTweensOf([f, f.box]); f.box.destroy(true); }
   onState({ fighters }) {
+    this.ranks = fighters.filter(f => f.id !== Conf.SHARK.id);
     this.leader = fighters[0] && fighters[0].id !== Conf.SHARK.id ? fighters[0].id : null;
     for (const { id, hp, max } of fighters) {
       const f = this.fighters.get(id); if (!f || (f.hp === hp && f.max === max)) continue;
@@ -215,7 +245,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     const f = this.fighters.get(team); if (!f) return; this.fighters.delete(team);
     if (document.hidden) return this.drop(f);
     if (by) this.shout(`${Conf.team(team).name} scheidet aus!`);
-    f.eyes.setTexture('eyesHurt'); [f.plate, f.name, f.num, f.sign, f.shadow, f.bubble, f.ice].forEach(o => o.setVisible(false));
+    f.eyes.setTexture('eyesHurt'); [f.plate, f.name, f.num, f.cap, f.sign, f.shadow, f.bubble, f.ice].forEach(o => o.setVisible(false));
     this.fx.star.explode(10, f.x, f.y); const dir = f.x < CX ? -1 : 1;
     this.tweens.add({ targets: f.box, x: f.x + dir * 420, angle: dir * 640, scale: 0.4, duration: 800, onComplete: () => this.drop(f) });
     this.tweens.add({ targets: f.box, y: f.y - 260, duration: 400, yoyo: true, ease: 'Quad.out' });

@@ -17,7 +17,7 @@ globalThis.Live = class {
   take(type, d) {
     if (type === 'hello') { this.boot = d.boot; this.seq = d.seq; }
     if (type === 'status') this.bus.emit('live:status', d);
-    if (type === 'gifts') { Conf.setLive(d); this.pictures(); this.bus.emit('live:gifts', {}); }
+    if (type === 'gifts') { Conf.setLive(d); Conf.repair(this.cfg()); this.pictures(); this.bus.emit('live:gifts', {}); }
     if (type === 'gift' || type === 'follow') { if (d.seq <= this.seq) return; this.seq = d.seq; if (d.gift) this.picture(d.gift); }
     if (this.playing && ['gift', 'chat', 'follow', 'likes'].includes(type)) this.bus.emit(type, d);
   }
@@ -30,6 +30,6 @@ globalThis.Live = class {
       const r = await fetch(g.img, { referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(r.status);
       g.data = await Art.square(await r.blob());
       clearTimeout(this.redraw); this.redraw = setTimeout(() => this.bus.emit('live:gifts', {}), 200);
-    } catch { setTimeout(() => this.busy.delete(g.id), 30000); } // solange bleibt das gezeichnete Bild
+    } catch { setTimeout(() => { this.busy.delete(g.id); this.picture(name); }, 8000); } // solange bleibt das gezeichnete Bild
   }
 };

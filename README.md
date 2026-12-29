@@ -60,6 +60,9 @@ Aufnahmen: United States Navy Band, https://archive.org/details/us-navy-band-nat
 | `wins` | `{ wins: { DE: 3 } }` |
 | `bonus` | `{ kind: 'follow' oder 'likes', teams, points, user, total }` |
 | `visit` | `{ user, team }`, Land kam durch einen Kommentar |
+| `captain` | `{ team, user, old }`, neuer bester Helfer eines Landes |
+| `wish` | `{ team, old }`, Wunschland ersetzt ein Land in der Tabelle |
+| `finale` | `{ factor }`, Endspurt beginnt, Geschenke zählen doppelt |
 | `likes:state` | `{ total, now, every }` |
 | `blow` | `{ a, b, hits }` |
 | `action` | `{ user, gift, icon, tier, action, count, team, points, hits, ms }` |
