@@ -8,7 +8,7 @@
       this.bg = this.board();
       bus.on('snake:item', d => { if (d.user) this.face(d); this.born ??= new Map(); this.born.set(d.cell, this.t); })
         .on('snake:gift', d => { (this.pops ??= {})[d.kind + d.tier] = this.t; this.say(`${this.nick(d.user)} schickt ${this.what(d.kind, d.total, d.tier)}`, d); this.thanks = { ...d, at: this.t }; })
-        .on('snake:free', d => { if (d.kind === 'chat') (this.pops ??= {})[d.item] = this.t; this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${d.item === 'bombe' ? 'eine Bombe' : this.what('apfel', d.count)}`, d); })
+        .on('snake:free', d => { this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${this.what('apfel', d.count)}`, d); })
         .on('snake:wave', () => this.say('Neue Äpfel sind da!'))
         .on('snake:eat', d => { const [x, y] = this.at(d.cell); this.gulp = this.t; this.spray(x, y, d.value > 5 ? 26 : 8, ['#ff4d5e', '#ffd84a', '#8fe36b']); if (this.t - (this.bubble?.at ?? -1e9) > 5000 && Math.random() < 0.3) this.talk(['Lecker!', 'Mjam!', 'Mehr davon!'][Math.random() * 3 | 0]); })
         .on('snake:boom', d => this.onBoom(d)).on('snake:start', () => { this.fin = null; }).on('snake:end', d => { this.fin = d; this.finAt = this.t; if (d.winner === 'apfel') for (let i = 0; i < 90; i++) this.bit(Math.random() * 1080, Y0 - 60, (Math.random() - 0.5) * 200, 200 + Math.random() * 500, 2600, ['#ff4d5e', '#ffd84a', '#8fe36b', '#5bd6ff'][i % 4], 16); });
@@ -95,24 +95,32 @@
     // ---------- Anzeigen ----------
     hud() {
       const e = this.e, c = this.c, n = e.body.length, pill = (x, w, bg) => { this.rr(c, x - 6, 118, w + 12, 88, 44, INK); this.rr(c, x, 124, w, 76, 38, bg); };
-      pill(36, 190, '#5fa83c'); pill(854, 190, '#8d1f4a'); this.apple(88, 166, 0.75, 'klein'); this.bomb(904, 163, 0.75, 'klein'); this.text(fmt(e.wins.apfel), 160, 164, 52, '#fff', { max: 90 }); this.text(fmt(e.wins.bombe), 980, 164, 52, '#fff', { max: 90 });
-      this.text('Länge ' + fmt(n), 540, 146, 66, '#ffffff', { max: 560, line: 14 }); this.text(`Rekord ${fmt(Math.max(e.best, e.top))}`, 540, 198, 30, '#ffd9a8', { font: 'Nunito, Arial, sans-serif', line: 8 });
-      // Links Chat A und B, daneben die Geschenke
-      const cards = this.cfg.columns.flatMap(col => [{ kind: col.team, letter: col.team === 'bombe' ? 'B' : 'A' }, ...col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g }))]);
+      pill(36, 170, '#5fa83c'); pill(604, 170, '#8d1f4a'); this.apple(88, 166, 0.75, 'klein'); this.bomb(652, 163, 0.75, 'klein'); this.text(fmt(e.wins.apfel), 150, 164, 52, '#fff', { max: 80 }); this.text(fmt(e.wins.bombe), 716, 164, 52, '#fff', { max: 80 });
+      this.text('Länge ' + fmt(n), 405, 146, 62, '#ffffff', { max: 350, line: 14 }); this.text(`Rekord ${fmt(Math.max(e.best, e.top))}`, 405, 198, 30, '#ffd9a8', { max: 350, font: 'Nunito, Arial, sans-serif', line: 8 });
+      this.keys();
+      const cards = this.cfg.columns.flatMap(col => col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g })));
       cards.forEach((k, i) => {
-        const x = 26 + i * 129.5, bomb = k.kind === 'bombe', pop = this.pops?.[k.kind + (k.tier ?? '')] > this.t - 300 ? 8 : 0; this.rr(c, x - pop / 2, 236 - pop / 2, 122 + pop, 128 + pop, 26, INK); this.rr(c, x + 5, 241, 112, 118, 21, bomb ? '#8d1f4a' : '#5fa83c');
-        if (k.letter) this.text(k.letter, x + 61, 284, 72, '#fff', { line: 12 }); else { const im = this.pic(Conf.picture(k.g) ?? Art.iconUrl(k.g.icon)); if (im.complete && im.naturalWidth) c.drawImage(im, x + 23, 243, 76, 76); }
-        const [p, v] = k.letter ? [1, bomb ? 2 : 1] : this.cfg.tiers[k.tier][k.kind]; c.font = `34px ${HEAD}`; const t = (bomb ? '−' : '+') + fmt(p * v), w = c.measureText(t).width; this.text(t, x + 46, 338, 34, '#fff', { line: 8, max: 72 }); const ix = x + 46 + Math.min(72, w) / 2 + 20; bomb ? this.bomb(ix, 338, 0.42, k.tier ?? 'klein') : this.apple(ix, 340, 0.42, 'klein');
+        const x = 26 + i * 129.5, bomb = k.kind === 'bombe', pop = this.pops?.[k.kind + k.tier] > this.t - 300 ? 8 : 0; this.rr(c, x - pop / 2, 236 - pop / 2, 122 + pop, 128 + pop, 26, INK); this.rr(c, x + 5, 241, 112, 118, 21, bomb ? '#8d1f4a' : '#5fa83c');
+        { const im = this.pic(Conf.picture(k.g) ?? Art.iconUrl(k.g.icon)); if (im.complete && im.naturalWidth) c.drawImage(im, x + 23, 243, 76, 76); }
+        const [p, v] = this.cfg.tiers[k.tier][k.kind]; c.font = `34px ${HEAD}`; const t = (bomb ? '−' : '+') + fmt(p * v), w = c.measureText(t).width; this.text(t, x + 46, 338, 34, '#fff', { line: 8, max: 72 }); const ix = x + 46 + Math.min(72, w) / 2 + 20; bomb ? this.bomb(ix, 338, 0.42, k.tier) : this.apple(ix, 340, 0.42, 'klein');
       });
       const by = Y0 + this.cfg.h * S + 74, age = Math.min(1, (this.t - this.msg.at) / 180), who = this.msg.who; c.save(); c.translate(540, by); c.scale(0.9 + 0.1 * ease(age), 0.9 + 0.1 * ease(age)); this.rr(c, -504, -40, 1008, 80, 40, INK);
       c.font = TEXT; const w = Math.min(860, c.measureText(this.msg.text).width); if (who) c.drawImage(this.face({ user: who }), -w / 2 - 46, -34, 68, 68); this.text(this.msg.text, who ? 34 : 0, 2, 34, '#fff', { max: 860, font: 'Nunito, Arial, sans-serif' }); c.restore();
-      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['A für einen Apfel, B für eine Bombe', 'Schafft sie das ganze Feld?', 'Team Apfel oder Team Bombe? Schreib A oder B', `Äpfel gegen Bomben: ${fmt(e.wins.apfel)} zu ${fmt(e.wins.bombe)}`][this.no % 4]); }
+      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', 'Team Apfel oder Team Bombe?', `Äpfel gegen Bomben: ${fmt(e.wins.apfel)} zu ${fmt(e.wins.bombe)}`][this.no % 4]); }
       // Bestenlisten rechts, links unten liegt bei TikTok der Chat
       [['apfel', 'Helfer', '#3f7a26', 396], ['bombe', 'Saboteure', '#8d1f4a', 726]].forEach(([kind, title, bg, x]) => {
         const y = by + 58, l = e.top5(kind); this.rr(c, x, y, 318, 296, 28, INK); this.rr(c, x + 5, y + 5, 308, 56, 24, bg); kind === 'bombe' ? this.bomb(x + 42, y + 33, 0.5, 'klein') : this.apple(x + 42, y + 35, 0.5, 'klein'); this.text(title, x + 72, y + 35, 34, '#fff', { align: 'left' });
         l.forEach((u, i) => { const z = y + 86 + i * 46; c.drawImage(this.face(u), x + 14, z - 20, 40, 40); this.text(fmt(u.n), x + 304, z + 1, 30, '#ffe14d', { align: 'right', max: 90 }); this.text(this.nick(u.user), x + 62, z + 1, 28, '#fff', { align: 'left', max: 150, font: 'Nunito, Arial, sans-serif', cut: true }); });
-        if (!l.length) this.text(kind === 'bombe' ? 'Wer sprengt zuerst?' : 'Wer füttert zuerst?', x + 159, y + 170, 28, '#e6cdee', { max: 280, font: 'Nunito, Arial, sans-serif' });
+        if (!l.length) this.text('Noch niemand', x + 159, y + 170, 28, '#e6cdee', { max: 280, font: 'Nunito, Arial, sans-serif' });
       });
+    }
+    // Pfeiltasten: Die Taste der aktuellen Richtung leuchtet und federt bei jedem Schritt der Schlange
+    keys() {
+      const c = this.c, e = this.e, on = e.phase === 'run' ? e.heading : null, p = Math.min(1, e.acc / e.pace), down = p < 0.55 ? 9 : 4; this.rr(c, 802, 118, 248, 246, 34, INK);
+      for (const [k, x, y, a] of [['hoch', 926, 184, -90], ['links', 850, 266, 180], ['runter', 926, 266, 90], ['rechts', 1002, 266, 0]]) {
+        const hit = k === on, d = hit ? down : 0; c.save(); c.translate(x, y + 12); this.rr(c, -35, -26, 70, 70, 16, hit ? '#c46a22' : '#7d6790'); this.rr(c, -35, -36 + d, 70, 70, 16, hit ? '#ffc23d' : '#f3e9f7');
+        c.translate(0, -1 + d); c.rotate(a * Math.PI / 180); c.beginPath(); c.moveTo(15, 0); c.lineTo(-10, -16); c.lineTo(-10, 16); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = c.fillStyle = hit ? INK : '#7d6790'; c.stroke(); c.fill(); c.restore();
+      }
     }
     // Dankeskarte mit Profilbild und echtem Geschenkbild oben im Feld
     card() {
