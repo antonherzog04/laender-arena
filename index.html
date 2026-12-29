@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Lottis Länder-Arena</title>
+<meta name="claude:search" content="Hochkant-Spiel (9:16) für TikTok LIVE mit Phaser 3. Länder kämpfen als Flaggenbälle in einer runden Unterwasser-Arena. Jedes Geschenk gehört zu einem Land, gibt dessen Kämpfer Leben und löst Aktionen aus. Ein rosa Axolotl reagiert, ein Hai springt als Gegner ein. Mit Dashboard und simulierten Geschenken. Gift Game, Countryballs, Live-Battle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+  <section id="stage" aria-label="Spiel"><div id="game"><p id="loading">Arena wird geladen …</p></div><button id="sound" hidden>Tippen für Ton</button></section>
+  <section id="dash">
+    <header><h1>Lottis Länder-Arena</h1><p id="status" role="status">Startet …</p></header>
+
+    <h2>TikTok LIVE</h2><p id="live"><span id="liveInfo" role="status">Demo ohne Verbindung. Die Geschenke sind simuliert.</span></p>
+
+    <div class="cols">
+    <div>
+      <h2>Geschenk senden</h2>
+      <div class="row"><label>Zuschauer <input id="tUser" value="Testfan" maxlength="24"></label><label class="s">Anzahl <input id="tCount" type="number" min="1" max="9999" value="1"></label></div>
+      <div id="send"></div>
+    </div>
+    <div>
+      <h2>In der Arena</h2><ol id="rank"></ol>
+      <h2>Gesammelte Siege</h2><ol id="wins"></ol><button id="resetWins">Siege zurücksetzen</button>
+      <h2>Letzte Ereignisse</h2><ul id="log"></ul>
+    </div>
+    </div>
+
+    <h2>Runde</h2>
+    <div class="row btns"><button data-cmd="cmd:pause" id="pause">Pause</button><button data-cmd="cmd:end">Runde beenden</button><button data-cmd="cmd:restart">Neu starten</button></div>
+    <div class="row">
+      <label>Rundenzeit (Sek.) <input id="roundSec" data-num="roundSec" type="number" min="10" max="3600"></label>
+      <label>Siegerehrung (Sek.) <input id="breakSec" data-num="breakSec" type="number" min="3" max="120"></label>
+      <label>Kampfart <select id="fight" data-num="fight"><option value="blasen">Blasenpistolen</option><option value="nah">Nahkampf</option></select></label>
+    </div>
+    <p class="hint">Die Rundenzeit gilt ab der nächsten Runde. Der Countdown läuft, sobald zwei Länder kämpfen.</p>
+
+    <h2>Wenn ein Gegner fehlt</h2>
+    <div class="row"><label class="check"><input id="sharkOn" data-num="shark.on" type="checkbox"> Hai greift an</label>
+      <label>nach Sekunden <input id="sharkWait" data-num="shark.waitSec" type="number" min="3" max="600"></label><label>Leben des Hais <input id="sharkHp" data-num="shark.hp" type="number" min="1" max="10000"></label></div>
+    <div class="row"><label class="check"><input id="fillOn" data-num="autoFill.on" type="checkbox"> Land kommt von selbst</label>
+      <label>nach Sekunden <input id="fillWait" data-num="autoFill.waitSec" type="number" min="3" max="600"></label></div>
+
+    <h2>Follows und Likes</h2>
+    <div class="row"><label class="check"><input id="followOn" data-num="follow.on" type="checkbox"> Bonus für neue Follower</label>
+      <label>Leben <input id="followP" data-num="follow.points" type="number" min="1" max="100000"></label></div>
+    <div class="row"><label class="check"><input id="likesOn" data-num="likes.on" type="checkbox"> Bonus für Likes</label>
+      <label>alle … Likes <input id="likesE" data-num="likes.every" type="number" min="10" max="1000000"></label><label>Leben für alle <input id="likesP" data-num="likes.points" type="number" min="1" max="100000"></label></div>
+    <div class="row btns"><button id="testFollow">Follow testen</button><button id="testLikes">Like-Bonus testen</button></div>
+    <p class="hint">Ein Follow stärkt das Land, das der Zuschauer kommentiert hat, sonst das schwächste. Jeder zählt nur einmal. Der Like-Bonus stärkt alle Länder in der Arena.</p>
+
+    <h2>Musik</h2>
+    <div class="row"><label class="check"><input id="musicOn" data-num="music.on" type="checkbox"> Hymne des führenden Landes</label>
+      <label>Lautstärke (%) <input id="musicVol" data-num="music.volume" type="number" min="0" max="100"></label><label>Mindestens spielen (Sek.) <input id="musicMin" data-num="music.minSec" type="number" min="0" max="300"></label></div>
+    <p class="hint">Mit 0 wechselt die Hymne sofort, wenn ein anderes Land führt. Am iPhone stellst du die Lautstärke mit den Tasten am Gerät ein.</p>
+
+    <h2>Simulation</h2><p class="hint" id="simInfo"></p>
+    <div class="row" id="simRow"><label class="check"><input id="simOn" data-num="sim.on" type="checkbox"> Zuschauer simulieren</label>
+      <label>Tempo <select id="simTempo" data-num="sim.tempo"><option value="1">ruhig</option><option value="2">normal</option><option value="3">voll</option></select></label></div>
+
+    <h2>Was die Geschenkgrößen auslösen</h2>
+    <p class="hint">Mehrfachgeschenke vervielfachen die Leben.</p>
+    <div id="tiers"></div>
+    <dl id="actions"></dl>
+
+    <h2>Welches Geschenk zu welchem Land gehört</h2>
+    <p class="hint">Trage den Namen so ein, wie TikTok ihn meldet. Mehrere Namen trennst du mit Komma. <strong id="giftNote" role="status"></strong></p>
+    <p class="hint">Tippe auf ein Geschenkbild, um ein eigenes Bild einzusetzen. Am schönsten wirkt ein PNG mit durchsichtigem Hintergrund. <strong id="picNote" role="status"></strong></p>
+    <datalist id="giftNames"></datalist><div id="gifts"></div>
+    <div class="row btns"><button id="addTeam">Land hinzufügen</button></div>
+
+    <h2>Ansicht</h2>
+    <div class="row btns"><a class="btn" href="#spiel">Nur das Spiel zeigen</a><button id="reset">Alles auf Standard</button></div>
+    <p class="hint">Aus der Spielansicht kommst du mit Esc oder Doppelklick zurück.</p>
+  </section>
+</main>
+<script src="vendor/phaser.min.js"></script>
+<script src="js/config.js"></script><script src="js/bus.js"></script><script src="js/engine.js"></script><script src="js/sim.js"></script>
+<script src="js/live.js"></script><script src="js/music.js"></script><script src="js/art.js"></script><script src="js/mascot.js"></script><script src="js/scene.js"></script>
+<script src="js/dashboard.js"></script><script src="js/main.js"></script>
+</body></html>

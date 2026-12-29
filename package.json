@@ -1,0 +1,8 @@
+{
+  "name": "laender-arena",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "scripts": { "start": "node server/server.mjs", "test": "node --test test/engine.test.js test/bridge.test.mjs" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "tiktok-live-connector": "2.6.0", "ws": "^8.18.0" }
+}

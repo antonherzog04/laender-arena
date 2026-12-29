@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: laender-arena
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TIKTOK_USER # dein TikTok-Name ohne @
+        sync: false
+      - key: EULER_API_KEY # freiwillig, hebt die Grenzen des Signaturdienstes an
+        sync: false
