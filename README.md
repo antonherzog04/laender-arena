@@ -103,4 +103,4 @@ Adresse mit Server: `/snake`. Die Schlange spielt von selbst und läuft nie in s
 - Das Chatfenster im Bild zeigt Beitritte, Kommentare, Follows und Geschenke. Kommentare haben keinen Einfluss auf das Spiel. Likes (je 20 ein Apfel) und Follows (10 Äpfel) füttern die Schlange. Geschenke bringen viele Äpfel oder Bomben.
 - Wer Äpfel bringt, wird mit Profilbild Teil der Schlange. Bomben sprengen Stücke vom Schwanz ab. Bestenlisten zeigen Helfer und Saboteure des laufenden Lives.
 - Volles Feld: Punkt für die Äpfel. Zu kurze Schlange: Punkt für die Bomben. Alle Werte stehen in `SNAKE` am Ende von `js/snake-engine.js`.
-- Das Bild fordert nie zu Geschenken, Likes oder Follows auf (TikTok-Regel).
+- Über dem Feld stehen die Regeln für Likes und Follows. TikTok kann das als Belohnung für Interaktion werten; `showRules: false` in `SNAKE` blendet sie aus.

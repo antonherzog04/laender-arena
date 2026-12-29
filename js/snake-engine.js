@@ -137,7 +137,8 @@ globalThis.SnakeEngine = class {
   }
 };
 globalThis.SNAKE = {
-  w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, fuseMs: 3500, breakMs: 7000, max: { apfel: 130, bombe: 24 }, likesPerApple: 20, followApples: 10, wave: { everyMs: 15000, apples: 4 },
+  w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, fuseMs: 3500, breakMs: 7000, max: { apfel: 130, bombe: 24 }, likesPerApple: 20, followApples: 10, showRules: true, // false blendet die Like- und Follow-Regel im Bild aus
+  wave: { everyMs: 15000, apples: 4 },
   // [Stück, Wirkung je Stück]
   tiers: { klein: { apfel: [20, 1], bombe: [6, 2], radius: 1 }, mittel: { apfel: [100, 1], bombe: [15, 5], radius: 2 }, gross: { apfel: [320, 1], bombe: [1, 200], radius: 99 } },
   chat: { block: '' },
