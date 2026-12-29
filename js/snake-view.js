@@ -1,6 +1,6 @@
 // Zeichnet das Spiel auf eine Leinwand (1080 × 1920). Kennt keine Regeln.
 {
-  const INK = '#2b1236', S = 56, Q = S / 84, X0 = 36, Y0 = 452, HEAD = '"Lilita One", "Arial Black", sans-serif', TEXT = '800 34px Nunito, Arial, sans-serif', fmt = n => n.toLocaleString('de-DE');
+  const INK = '#2b1236', S = 56, Q = S / 84, W = 46, PER = 98, SK = 1, X0 = 36, Y0 = 452, HEAD = '"Lilita One", "Arial Black", sans-serif', TEXT = '800 34px Nunito, Arial, sans-serif', fmt = n => n.toLocaleString('de-DE');
   const mix = (a, b, t) => a + (b - a) * t, ease = t => 1 - (1 - t) ** 3;
   globalThis.SnakeView = class {
     constructor(bus, engine, canvas) {
@@ -8,13 +8,13 @@
       this.bg = this.board();
       bus.on('snake:item', d => { if (d.user) this.face(d); this.born ??= new Map(); this.born.set(d.cell, this.t); })
         .on('snake:gift', d => { (this.pops ??= {})[d.kind + d.tier] = this.t; this.say(`${this.nick(d.user)} schickt ${this.what(d.kind, d.total, d.tier)}`, d); this.thanks = { ...d, at: this.t }; })
-        .on('snake:free', d => { if (d.kind === 'likes') { const n = d.count * this.cfg.likesPerApple, old = this.log.find(l => l.likes && l.user === d.user && this.t - l.at < 12000), text = k => `${fmt(k)} Likes`; if (old) { old.likes += n; old.at = this.t; old.text = text(old.likes); old.rows = null; } else this.note({ user: d.user, pic: d.pic, kind: 'follow', likes: n, text: text(n) }); } this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${this.what('apfel', d.count)}`, d); })
+        .on('snake:free', d => { if (d.kind === 'likes') { const n = d.count * this.cfg.likesPerApple, old = this.log.find(l => l.likes && l.user === d.user && this.t - l.at < 12000), text = k => `${fmt(k)} Likes`; if (old) { old.likes += n; old.at = this.t; old.text = text(old.likes); old.rows = null; } else this.note({ user: d.user, pic: d.pic, kind: 'follow', likes: n, text: text(n) }); } if (d.kind === 'chat') (this.pops ??= {})['chat' + d.item] = this.t; this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${d.item === 'bombe' ? 'eine Bombe' : this.what('apfel', d.count)}`, d); })
         .on('chat', d => { const text = Conf.chatText(this.cfg, d.text); if (text) this.note({ ...d, text }); })
         .on('welcome', d => this.note({ ...d, kind: 'join', text: 'ist da' }))
         .on('follow', d => this.note({ ...d, kind: 'follow', text: 'folgt jetzt' }))
         .on('snake:gift', d => { const old = this.log.find(l => l.gift === d.gift && l.user === d.user && this.t - l.at < 12000); if (old) { old.n += d.count; old.at = this.t; old.text = `${fmt(old.n)}×`; old.rows = null; } else this.note({ user: d.user, pic: d.pic, kind: d.kind, gift: d.gift, n: d.count, text: `${fmt(d.count)}×` }); })
         .on('snake:wave', () => this.say('Neue Äpfel sind da!'))
-        .on('snake:eat', d => { const [x, y] = this.at(d.cell); this.gulp = this.t; this.spray(x, y, d.value > 5 ? 26 : 8, ['#ff4d5e', '#ffd84a', '#8fe36b']); if (this.t - (this.bubble?.at ?? -1e9) > 5000 && Math.random() < 0.3) this.talk(['Lecker!', 'Mjam!', 'Mehr davon!'][Math.random() * 3 | 0]); })
+        .on('snake:eat', d => { const [x, y] = this.at(d.cell); this.gulp = this.t; this.bulges ??= []; if (this.t - (this.bulges.at(-1) ?? -1e9) > 260) this.bulges.push(this.t); this.spray(x, y, d.value > 5 ? 26 : 8, ['#ff4d5e', '#ffd84a', '#8fe36b']); if (this.t - (this.bubble?.at ?? -1e9) > 5000 && Math.random() < 0.3) this.talk(['Lecker!', 'Mjam!', 'Mehr davon!'][Math.random() * 3 | 0]); })
         .on('snake:boom', d => this.onBoom(d)).on('snake:start', () => { this.fin = null; }).on('snake:end', d => { this.fin = d; this.finAt = this.t; if (d.winner === 'apfel') for (let i = 0; i < 90; i++) this.bit(Math.random() * 1080, Y0 - 60, (Math.random() - 0.5) * 200, 200 + Math.random() * 500, 2600, ['#ff4d5e', '#ffd84a', '#8fe36b', '#5bd6ff'][i % 4], 16); });
     }
     nick(u) { return Conf.nick(this.cfg, u); }
@@ -54,7 +54,7 @@
 
     onBoom(d) {
       const [x, y] = this.at(d.cell), big = d.tier === 'gross'; this.shake = Math.max(this.shake, big ? 34 : d.hit ? 11 : 4); this.spray(x, y, big ? 70 : 26, ['#ffd84a', '#ff8a3c', '#ff4d5e', '#fff3c4']); this.rings ??= []; this.rings.push({ x, y, at: this.t, r: big ? 900 : (d.radius + 0.6) * S });
-      for (const c of d.lost) { const [a, b] = this.at(c); this.spray(a, b, 5, ['#35c9b4', '#1d9c93', '#baf5dc']); }
+      for (const c of d.lost) { const [a, b] = this.at(c); this.spray(a, b, 5, ['#62a83a', '#2c5f22', '#f0dc8c']); }
       if (d.hit && !d.dead) { const [a, b] = this.at(this.e.body[0]); this.hurt = this.t; if (d.lost.length) this.float(a, b - 70, `−${fmt(d.lost.length)}`, '#ff9aa5', 1.2); if (this.t - (this.bubble?.at ?? -1e9) > 1500) this.talk('Autsch!'); } else if (!d.hit && this.t - (this.dodge ?? -1e9) > 1200) { this.dodge = this.t; this.float(x, y - 40, 'Ausgewichen!', '#ffffff', 0.8); }
     }
     bit(x, y, vx, vy, life, color, size) { if (this.bits.length < 500) this.bits.push({ x, y, vx, vy, life, max: life, color, size }); }
@@ -73,7 +73,7 @@
       c.save(); c.beginPath(); c.roundRect(X0, Y0, w, h, 24); c.clip(); for (let y = 0; y < this.cfg.h; y++) for (let x = 0; x < this.cfg.w; x++) { c.fillStyle = (x + y) % 2 ? '#fbe9c3' : '#f5dcab'; c.fillRect(X0 + x * S, Y0 + y * S, S, S); } c.restore(); return e;
     }
     apple(x, y, k, tier) {
-      const c = this.c, r = 32 * k, [a, b] = { klein: ['#f0384c', '#ff7a80'], mittel: ['#ffb81f', '#ffe680'], gross: ['#b04dff', '#e3b3ff'] }[tier]; c.save(); c.translate(x, y); c.lineWidth = 6; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round';
+      const c = this.c, r = 32 * k, [a, b] = { klein: ['#f0384c', '#ff7a80'], mittel: ['#ffb81f', '#ffe680'], gross: ['#b04dff', '#e3b3ff'], like: ['#2196ff', '#a5dcff'] }[tier]; c.save(); c.translate(x, y); c.lineWidth = 6; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round';
       c.beginPath(); c.moveTo(0, -r * 0.6); c.quadraticCurveTo(2, -r * 1.1, r * 0.25, -r * 1.25); c.stroke();
       c.beginPath(); c.moveTo(0, -r * 0.62); c.bezierCurveTo(r * 0.6, -r * 1.15, r * 1.25, -r * 0.6, r, r * 0.2); c.bezierCurveTo(r * 0.8, r * 0.95, r * 0.3, r * 1.1, 0, r * 0.88); c.bezierCurveTo(-r * 0.3, r * 1.1, -r * 0.8, r * 0.95, -r, r * 0.2); c.bezierCurveTo(-r * 1.25, -r * 0.6, -r * 0.6, -r * 1.15, 0, -r * 0.62); c.closePath(); c.stroke(); c.fillStyle = a; c.fill();
       c.beginPath(); c.ellipse(-r * 0.5, -r * 0.25, r * 0.17, r * 0.32, 0.5, 0, 7); c.fillStyle = b; c.fill(); c.beginPath(); c.ellipse(r * 0.45, -r * 1.05, r * 0.34, r * 0.17, -0.5, 0, 7); c.stroke(); c.fillStyle = '#6fce4e'; c.fill(); c.restore();
@@ -86,41 +86,89 @@
     }
 
     // ---------- Schlange ----------
-    snake(p) {
-      const e = this.e, c = this.c, n = e.body.length, spots = e.body.map((b, i) => { const [x, y] = this.at(b), [a, d] = this.at(e.prev[i] ?? b); return [mix(a, x, p), mix(d, y, p)]; }), path = [spots[0], ...e.body.slice(1).map(b => this.at(b)), spots[n - 1]];
-      if (n > 1) path.splice(n, 1); // das letzte Feld ersetzt der gleitende Schwanz
-      if (n > 1 && e.prev.length >= n) path.splice(n, 0, this.at(e.body[n - 1]));
-      const thin = this.taper(path);
-      const line = (w, col, dash) => { c.beginPath(); path.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.lineWidth = w; c.strokeStyle = col; c.setLineDash(dash ?? []); c.stroke(); c.setLineDash([]); }, hurt = this.t - (this.hurt ?? -1e9) < 350;
-      c.lineJoin = c.lineCap = 'round'; line(70 * Q, INK); thin(70 * Q, INK); line(58 * Q, hurt ? '#ff8f8f' : '#22b3a4'); c.lineCap = 'butt'; line(58 * Q, hurt ? '#ffb3b3' : '#37cfba', [S / 2, S / 2]); c.lineCap = 'round'; thin(58 * Q, hurt ? '#ff8f8f' : '#22b3a4'); line(12 * Q, 'rgba(255,255,255,.28)');
-      for (let i = n - 3; i > 0; i--) if (e.owners[i]) c.drawImage(this.face(e.owners[i]), spots[i][0] - 29 * Q, spots[i][1] - 29 * Q, 58 * Q, 58 * Q);
-      // Kopf
-      const [x, y] = spots[0], [ax, ay] = this.at(e.body[0]), [bx, by] = this.at(e.prev[0]), want = Math.atan2(ay - by, ax - bx); let turn = want - this.dir; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); this.dir += turn * 0.35;
-      let scared = false; for (const [k, it] of e.items) if (it.kind === 'bombe' && e.dist(k, e.body[0]) <= 2) scared = true;
-      const chew = Math.max(0, 1 - (this.t - (this.gulp ?? -1e9)) / 220), k = Q * (1.12 + chew * 0.22); c.save(); c.translate(x, y); c.rotate(this.dir); c.scale(k, k); c.strokeStyle = INK; c.lineWidth = 7;
-      if (this.t % 2600 < 420) { c.beginPath(); c.moveTo(38, 0); c.lineTo(66, 0); c.lineTo(78, -9); c.moveTo(66, 0); c.lineTo(78, 9); c.lineWidth = 6; c.strokeStyle = '#ff4d6d'; c.stroke(); c.strokeStyle = INK; c.lineWidth = 7; }
-      c.beginPath(); c.ellipse(4, 0, 44, 40, 0, 0, 7); c.stroke(); c.fillStyle = hurt ? '#ff8f8f' : '#37cfba'; c.fill();
-      for (const s of [-1, 1]) { c.beginPath(); c.arc(8, s * 25, scared ? 19 : 17, 0, 7); c.lineWidth = 6; c.stroke(); c.fillStyle = '#fff'; c.fill(); if (this.t % 3400 < 110) { c.fillStyle = '#22b3a4'; c.fill(); } else { c.beginPath(); c.arc(scared ? 10 : 14, s * 25, scared ? 6 : 9, 0, 7); c.fillStyle = INK; c.fill(); } }
-      c.restore();
-    }
-
-    // Kürzt den Weg um die letzten zwei Felder und zeichnet dort einen spitz zulaufenden Schwanz
-    taper(path) {
-      const end = []; let need = S * 2.1;
-      while (path.length > 1 && need > 0) {
-        const [x, y] = path.pop(), [a, b] = path.at(-1), l = Math.hypot(x - a, y - b), use = Math.min(l, need), k = Math.max(1, Math.ceil(use / 5)); for (let i = 0; i < k; i++) end.push([x + (a - x) * use * i / k / (l || 1), y + (b - y) * use * i / k / (l || 1)]);
-        need -= l; if (need < 0) path.push([x + (a - x) * use / l, y + (b - y) * use / l]);
+    // Haut als vorgezeichneter Streifen (Auflösung SK): einzelne Schuppen, Rautenmuster, runder Schatten
+    skin(hurt) {
+      const L = PER + S * 9, e = document.createElement('canvas'); e.width = L * SK; e.height = W * SK; const c = e.getContext('2d'); c.scale(SK, SK); c.fillStyle = '#1d4a20'; c.fillRect(0, 0, L, W);
+      const step = PER / 14, rows = 9, high = W / rows;
+      for (let i = -1; i * step < L + step; i++) for (let r = 0; r <= rows; r++) {
+        const x = (i + (r % 2) / 2) * step, y = r * high, v = Math.abs(y / W * 2 - 1), u = ((x % PER) + PER) % PER, d = Math.abs(u - PER / 2) / 27 + v / 0.86, side = Math.hypot(Math.min(u, PER - u) / 13, (v - 0.72) / 0.3);
+        const col = d < 0.52 ? '#f0dc8c' : d < 0.72 ? '#d3a94a' : d < 1.02 ? '#1c3a1c' : side < 0.6 ? '#e6cf7a' : side < 1.05 ? '#24491f' : v < 0.35 ? '#7fbf45' : v < 0.7 ? '#62a83a' : '#4c8f33';
+        const w = step * 0.62, h = high * 1.02; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 0.2, y - h, x + w, y); c.quadraticCurveTo(x - w * 0.2, y + h, x - w, y); c.fillStyle = col; c.fill(); c.lineWidth = 0.7; c.strokeStyle = 'rgba(12,32,12,.5)'; c.stroke();
+        c.beginPath(); c.ellipse(x - w * 0.1, y - h * 0.22, w * 0.4, h * 0.16, 0, 0, 7); c.fillStyle = 'rgba(255,255,235,.22)'; c.fill();
       }
-      return (w, col) => { const c = this.c; c.fillStyle = col; end.forEach(([x, y], i) => { c.beginPath(); c.arc(x, y, Math.max(w / 2 - 58 * Q / 2 + 2, 0) + (58 * Q / 2 - 2) * (0.12 + 0.88 * i / end.length), 0, 7); c.fill(); }); };
+      const g = c.createLinearGradient(0, 0, 0, W); for (const [o, f] of [[0, 'rgba(6,22,8,.85)'], [0.14, 'rgba(6,22,8,.42)'], [0.34, 'rgba(6,22,8,0)'], [0.42, 'rgba(255,255,225,.26)'], [0.5, 'rgba(255,255,225,.3)'], [0.58, 'rgba(255,255,225,.12)'], [0.7, 'rgba(6,22,8,.06)'], [0.87, 'rgba(6,22,8,.46)'], [1, 'rgba(6,22,8,.88)']]) g.addColorStop(o, f); c.fillStyle = g; c.fillRect(0, 0, L, W);
+      c.fillStyle = '#12260f'; c.fillRect(0, 0, L, 2); c.fillRect(0, W - 2, L, 2); if (hurt) { c.fillStyle = 'rgba(255,60,60,.5)'; c.fillRect(0, 0, L, W); } return e;
+    }
+    // Ganze Kurven einmal vorzeichnen (je Musterstelle und Richtung) und danach nur noch als ein Bild setzen
+    bend(im, phase, m) {
+      const key = `${phase}|${m}`; im.bends ??= new Map(); let e = im.bends.get(key); if (e) return e;
+      e = document.createElement('canvas'); e.width = e.height = 58; const c = e.getContext('2d'), d = S / 2, k = 12, l = d * Math.PI / 2 / k, long = l * (1 + W / 2 / d) + 1;
+      for (let j = 0; j < k; j++) { const t = (j + 0.5) / k * Math.PI / 2, u = Math.cos(t), v = Math.sin(t); c.setTransform(u, m * v, -m * v, u, 2 + v * d, (m > 0 ? 26 : 32) + m * (1 - u) * d); c.drawImage(im, (phase + j * l) % PER * SK, 0, long * SK, W * SK, -long / 2, -W / 2, long, W); }
+      im.bends.set(key, e); return e;
+    }
+    // Körper als Kette aus geraden Stücken und Viertelkreisen; Schwanz, Hals und Schluckbeule ändern die Breite
+    snake(p) {
+      const e = this.e, c = this.c, n = e.body.length, move = (b, i) => { const [x, y] = this.at(b), [a, d] = this.at(e.prev[i] ?? b); return [mix(a, x, p), mix(d, y, p)]; }, hurt = this.t - (this.hurt ?? -1e9) < 350;
+      this.skins ??= [this.skin(false), this.skin(true)]; const im = this.skins[+hurt], pts = [];
+      for (const q of [move(e.body[0], 0), ...e.body.slice(1).map(b => this.at(b)), move(e.body[n - 1], n - 1)]) if (!pts.length || Math.hypot(q[0] - pts.at(-1)[0], q[1] - pts.at(-1)[1]) > 0.5) pts.push(q);
+      const segs = pts.slice(1).map((q, i) => { const [x, y] = pts[i], l = Math.hypot(q[0] - x, q[1] - y); return { x, y, l, a: (q[0] - x) / l, b: (q[1] - y) / l }; }), last = segs.length - 1;
+      const cut = segs.map((g, i) => { const o = segs[i - 1]; return !o || Math.abs(o.a * g.a + o.b * g.b) > 0.5 ? 0 : Math.min(S / 2, o.l * (i === 1 ? 1 : 0.5), g.l * (i === last ? 1 : 0.5)); });
+      const total = segs.reduce((t, g) => t + g.l, 0) - cut.reduce((t, d) => t + d * (2 - Math.PI / 2), 0), tail = Math.min(S * 3, total * 0.65);
+      this.bulges = (this.bulges ?? []).filter(t => this.t - t < 1100); const lumps = this.bulges.map(t => (this.t - t) / 1100 * Math.min(total, S * 9));
+      const wide = s => { let w = Math.min(1, 0.76 + 0.24 * s / S) * (s > total - tail ? 0.08 + 0.92 * Math.sin(Math.max(0, total - s) / tail * Math.PI / 2) : 1); for (const b of lumps) w *= 1 + 0.2 * Math.exp(-(((s - b) / 24) ** 2)) * (1 - b / (S * 9.5)); return w; };
+      const calm = (s, l) => s > S && s + l < total - tail && lumps.every(b => s > b + 55 || s + l < b - 55), slabs = [], floor = [];
+      let s = 0; const run = (x, y, a, b, l) => { if (l < 0.05) return; const k = calm(s, l) ? 1 : Math.ceil(l / 9), q = l / k; const z = slabs.at(-1); if (k === 1 && z?.[7] && z[2] === a && z[3] === b && z[5] + l < S * 8) { z[0] += a * l / 2; z[1] += b * l / 2; z[5] += l; z[6] += l; s += l; return; } for (let i = 0; i < k; i++, s += q) slabs.push([x + a * (i + 0.5) * q, y + b * (i + 0.5) * q, a, b, s, q, q + 1.4, k === 1]); };
+      segs.forEach((g, i) => {
+        const d = cut[i], o = segs[i - 1];
+        if (d === S / 2 && calm(s, d * Math.PI / 2)) {
+          const l = d * Math.PI / 2, m = Math.sign(o.a * g.b - o.b * g.a), x = g.x - o.a * d, y = g.y - o.b * d, mid = f => { const t = f * Math.PI / 2, u = Math.sin(t) * d, v = (1 - Math.cos(t)) * d; return [x + o.a * u + g.a * v, y + o.b * u + g.b * v]; };
+          slabs.push([x, y, o.a, o.b, s, l, 0, false, m, mid]); floor.push([x, y, s], [...mid(0.5), s + l / 2], [...mid(1), s + l]); s += l;
+        } else if (d > 0.05) { const l = d * Math.PI / 2, k = Math.max(2, Math.ceil(l / 7.4)), mx = g.x - o.a * d + g.a * d, my = g.y - o.b * d + g.b * d; for (let j = 0; j < k; j++, s += l / k) { const t = (j + 0.5) / k * Math.PI / 2, u = Math.cos(t), v = Math.sin(t); slabs.push([mx + (o.a * v - g.a * u) * d, my + (o.b * v - g.b * u) * d, o.a * u + g.a * v, o.b * u + g.b * v, s, l / k, Math.min(S, l / k * (1 + W / 2 / d) + 1)]); } }
+        floor.push([g.x + g.a * d, g.y + g.b * d, s]); run(g.x + g.a * d, g.y + g.b * d, g.a, g.b, g.l - d - (cut[i + 1] ?? 0));
+      });
+      // Weicher Schatten auf dem Boden, dann die Haut vom Schwanz zum Kopf
+      c.lineJoin = c.lineCap = 'round'; c.beginPath(); for (const [x, y, q] of floor) if (q < total - tail * 0.45) c.lineTo(x + 4, y + 9); c.lineWidth = W * 0.9; c.strokeStyle = 'rgba(60,30,10,.24)'; c.stroke();
+      const m = c.getTransform(); for (let i = slabs.length - 1; i >= 0; i--) { const [x, y, a, b, q, l, long, , turn] = slabs[i]; if (turn) { c.setTransform(a, b, -b, a, x + m.e, y + m.f); c.drawImage(this.bend(im, Math.floor(q % PER / 2) * 2, turn), -2, turn > 0 ? -26 : -32); continue; } const w = W * wide(q + l / 2), len = long; c.setTransform(a, b, -b, a, x + m.e, y + m.f); c.drawImage(im, (q % PER) * SK, 0, len * SK, W * SK, -len / 2, -w / 2, len, w); } c.setTransform(m);
+      // Profilbilder der Helfer: jedes erste und danach jedes dritte Körperteil, damit die Haut sichtbar bleibt
+      let same = 0, j = 0; const z = 40;
+      for (let i = 1; i * S < total - tail * 0.7; i++) { const o = e.owners[i]; same = o && o.user === e.owners[i - 1]?.user ? same + 1 : 0; if (!o || same % 3) continue; const at = i * S; while (j < slabs.length - 1 && slabs[j][4] + slabs[j][5] < at) j++; const [x, y, a, b, q, l, , , , mid] = slabs[j], m = at - q - l / 2, [u, v] = mid ? mid(Math.min(1, (at - q) / l)) : [x + a * m, y + b * m]; c.drawImage(this.face(o), u - z / 2, v - z / 2, z, z); }
+      this.head(...pts[0], hurt);
+    }
+    head(x, y, hurt) {
+      const e = this.e, c = this.c, [ax, ay] = this.at(e.body[0]), [bx, by] = this.at(e.prev[0]), want = Math.atan2(ay - by, ax - bx); let turn = want - this.dir; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); this.dir += turn * 0.35;
+      let scared = false; for (const [k, it] of e.items) if (it.kind === 'bombe' && e.dist(k, e.body[0]) <= 2) scared = true;
+      const chew = Math.max(0, 1 - (this.t - (this.gulp ?? -1e9)) / 220), k = 1.06 + chew * 0.12, shape = () => { c.beginPath(); c.moveTo(-30, -15); c.bezierCurveTo(-20, -22, -12, -28, 0, -27); c.bezierCurveTo(16, -26, 26, -17, 36, -12); c.bezierCurveTo(45, -7, 45, 7, 36, 12); c.bezierCurveTo(26, 17, 16, 26, 0, 27); c.bezierCurveTo(-12, 28, -20, 22, -30, 15); c.closePath(); };
+      c.save(); c.translate(x + 4, y + 9); c.rotate(this.dir); c.scale(k, k); shape(); c.fillStyle = 'rgba(60,30,10,.24)'; c.fill(); c.restore();
+      c.save(); c.translate(x, y); c.rotate(this.dir); c.scale(k, k * (1 + chew * 0.08)); c.lineCap = c.lineJoin = 'round';
+      const lick = this.t % 1900; if (lick < 520) { const o = Math.sin(lick / 520 * Math.PI), w = Math.sin(lick / 38) * 5 * o; c.beginPath(); c.moveTo(38, 0); c.quadraticCurveTo(48, 0, 42 + 16 * o, w * 0.5); c.lineTo(42 + 30 * o, w - 6 * o); c.moveTo(42 + 16 * o, w * 0.5); c.lineTo(42 + 30 * o, w + 6 * o); c.lineWidth = 3.4; c.strokeStyle = '#c3123c'; c.stroke(); }
+      shape(); const g = c.createLinearGradient(0, -28, 0, 28); for (const [o, f] of [[0, '#2c5f22'], [0.25, '#5fa537'], [0.5, '#93cf55'], [0.75, '#5fa537'], [1, '#2c5f22']]) g.addColorStop(o, f); c.fillStyle = g; c.fill();
+      c.save(); shape(); c.clip();
+      // Kopfschilde, Nackenzeichnung und dunkler Streifen hinter den Augen
+      c.fillStyle = '#1c3a1c'; c.beginPath(); c.moveTo(-34, -9); c.quadraticCurveTo(-8, -13, 8, 0); c.quadraticCurveTo(-8, 13, -34, 9); c.fill(); c.fillStyle = '#e6c766'; c.beginPath(); c.moveTo(-34, -4); c.quadraticCurveTo(-12, -7, -1, 0); c.quadraticCurveTo(-12, 7, -34, 4); c.fill();
+      for (const m of [-1, 1]) { c.beginPath(); c.moveTo(12, m * 19); c.quadraticCurveTo(-8, m * 27, -32, m * 17); c.lineWidth = 6; c.strokeStyle = '#1c3a1c'; c.stroke(); c.beginPath(); c.moveTo(42, m * 9); c.quadraticCurveTo(26, m * 21, 10, m * 27); c.lineWidth = 3; c.strokeStyle = '#e9dca0'; c.stroke(); }
+      c.lineWidth = 1; c.strokeStyle = 'rgba(14,40,14,.5)'; for (let i = -30; i < 34; i += 7) for (let r = -24; r <= 24; r += 7) { const o = (Math.round((r + 24) / 7) % 2) * 3.5; c.beginPath(); c.arc(i + o, r, 4, 1.9, 4.4); c.stroke(); }
+      c.beginPath(); c.ellipse(14, -5, 17, 5, 0.12, 0, 7); c.fillStyle = 'rgba(255,255,235,.24)'; c.fill(); if (hurt) { c.fillStyle = 'rgba(255,60,60,.5)'; c.fillRect(-40, -40, 100, 80); } c.restore();
+      shape(); c.lineWidth = 2.4; c.strokeStyle = '#12260f'; c.stroke();
+      for (const m of [-1, 1]) {
+        c.beginPath(); c.ellipse(36, m * 5, 2.4, 1.6, m * 0.5, 0, 7); c.fillStyle = '#12260f'; c.fill();
+        const r = scared ? 9.2 : 8; c.beginPath(); c.arc(16, m * 17, r + 2, 0, 7); c.fillStyle = '#12260f'; c.fill();
+        if (this.t % 3400 < 110) { c.beginPath(); c.arc(16, m * 17, r, 0, 7); c.fillStyle = '#5fa537'; c.fill(); continue; }
+        const q = c.createRadialGradient(16, m * 17, 1, 16, m * 17, r); q.addColorStop(0, '#ffe36a'); q.addColorStop(1, '#e88a12'); c.beginPath(); c.arc(16, m * 17, r, 0, 7); c.fillStyle = q; c.fill(); c.beginPath(); c.ellipse(17, m * 17, r * 0.78, scared ? 1.6 : 2.7, 0, 0, 7); c.fillStyle = '#120c06'; c.fill(); c.beginPath(); c.arc(19, m * 17 - 3, 2, 0, 7); c.fillStyle = '#fff'; c.fill();
+      }
+      c.restore();
     }
 
     // ---------- Anzeigen ----------
     hud() {
       const e = this.e, c = this.c, n = e.body.length, pill = (x, w, bg) => { this.rr(c, x - 6, 118, w + 12, 88, 44, INK); this.rr(c, x, 124, w, 76, 38, bg); };
-      pill(36, 170, '#5fa83c'); pill(604, 170, '#8d1f4a'); this.apple(88, 166, 0.75, 'klein'); this.bomb(652, 163, 0.75, 'klein'); this.text(fmt(e.wins.apfel), 150, 164, 52, '#fff', { max: 80 }); this.text(fmt(e.wins.bombe), 716, 164, 52, '#fff', { max: 80 });
+      pill(36, 170, '#5fa83c'); pill(604, 170, '#8d1f4a'); for (const [x, label, v] of [[121, 'Wins', e.wins.apfel], [689, 'Losses', e.wins.bombe]]) { this.text(label, x, 142, 28, '#ffe9a8', { max: 140 }); this.text(fmt(v), x, 177, 46, '#fff', { max: 140 }); }
       this.text('Länge ' + fmt(n), 405, 146, 62, '#ffffff', { max: 350, line: 14 }); this.text(`Rekord ${fmt(Math.max(e.best, e.top))}`, 405, 198, 30, '#ffd9a8', { max: 350, font: 'Nunito, Arial, sans-serif', line: 8 });
       this.keys();
-      const cards = this.cfg.columns.flatMap(col => col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g })));
+      const play = this.cfg.chatPlay; if (play) [['apfel', 'APFEL', '#5fa83c', 26], ['bombe', 'BOMBE', '#8d1f4a', 415]].forEach(([kind, word, bg, x]) => {
+        const bomb = kind === 'bombe', pop = this.pops?.['chat' + kind] > this.t - 300 ? 8 : 0; this.rr(c, x - pop / 2, 236 - pop / 2, 381 + pop, 128 + pop, 30, INK); this.rr(c, x + 6, 242, 369, 116, 25, bg); this.text('Kommentiere', x + 24, 268, 28, '#ffe9a8', { align: 'left', font: 'Nunito, Arial, sans-serif' }); this.text(word, x + 24, 318, 60, '#fff', { align: 'left', line: 10, max: 210 });
+        bomb ? this.bomb(x + 302, 286, 1.05, 'klein') : this.apple(x + 306, 288, 1.0, 'klein'); this.text((bomb ? '−' : '+') + fmt(bomb ? play.bomb : play.apples), x + 338, 330, 40, '#ffe14d', { line: 10 });
+      });
+      const cards = play ? [] : this.cfg.columns.flatMap(col => col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g })));
       cards.forEach((k, i) => {
         const x = 26 + i * 129.5, bomb = k.kind === 'bombe', pop = this.pops?.[k.kind + k.tier] > this.t - 300 ? 8 : 0; this.rr(c, x - pop / 2, 236 - pop / 2, 122 + pop, 128 + pop, 26, INK); this.rr(c, x + 5, 241, 112, 118, 21, bomb ? '#8d1f4a' : '#5fa83c');
         { const im = this.pic(Conf.picture(k.g) ?? Art.iconUrl(k.g.icon)); if (im.complete && im.naturalWidth) c.drawImage(im, x + 23, 243, 76, 76); }
@@ -129,7 +177,7 @@
       if (this.cfg.showRules) this.rules();
       const by = Y0 + this.cfg.h * S + 64, age = Math.min(1, (this.t - this.msg.at) / 180), who = this.msg.who; c.save(); c.translate(540, by); c.scale(0.9 + 0.1 * ease(age), 0.9 + 0.1 * ease(age)); this.rr(c, -504, -40, 1008, 80, 40, INK);
       c.font = TEXT; const w = Math.min(860, c.measureText(this.msg.text).width); if (who) c.drawImage(this.face({ user: who }), -w / 2 - 46, -34, 68, 68); this.text(this.msg.text, who ? 34 : 0, 2, 34, '#fff', { max: 860, font: 'Nunito, Arial, sans-serif' }); c.restore();
-      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', 'Team Apfel oder Team Bombe?', `Äpfel gegen Bomben: ${fmt(e.wins.apfel)} zu ${fmt(e.wins.bombe)}`][this.no % 4]); }
+      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', this.cfg.chatPlay ? 'Apfel oder Bombe? Schreib es in den Chat' : 'Team Apfel oder Team Bombe?'][this.no % 3]); }
       this.chat(30, by + 50, 474, 326);
       // Bestenlisten rechts daneben
       [['apfel', 'Helfer', '#3f7a26', 516], ['bombe', 'Saboteure', '#8d1f4a', 786]].forEach(([kind, title, bg, x]) => {
@@ -139,8 +187,8 @@
       });
     }
     rules() {
-      const c = this.c, chip = (x, label, n) => { this.rr(c, x, 370, 506, 58, 29, INK); this.rr(c, x + 5, 375, 496, 48, 24, '#b8366b'); this.text(label, x + 66, 400, 34, '#fff', { align: 'left', max: 260 }); this.text(`+${fmt(n)}`, x + 436, 400, 38, '#ffe14d', { align: 'right' }); this.apple(x + 466, 402, 0.56, 'klein'); };
-      chip(26, `${fmt(this.cfg.likesPerApple)} Likes`, 1); chip(548, 'Follow', this.cfg.followApples); c.fillStyle = '#fff';
+      const c = this.c, chip = (x, label, n, look) => { this.rr(c, x, 370, 506, 58, 29, INK); this.rr(c, x + 5, 375, 496, 48, 24, '#b8366b'); this.text(label, x + 66, 400, 34, '#fff', { align: 'left', max: 260 }); this.text(`+${fmt(n)}`, x + 436, 400, 38, '#ffe14d', { align: 'right' }); this.apple(x + 466, 402, 0.56, look); };
+      chip(26, `${fmt(this.cfg.likesPerApple)} Likes`, 1, 'like'); chip(548, 'Follow', this.cfg.followApples, 'klein'); c.fillStyle = '#fff';
       c.save(); c.translate(64, 388); c.beginPath(); c.moveTo(0, 26); c.bezierCurveTo(-32, 6, -16, -16, 0, 0); c.bezierCurveTo(16, -16, 32, 6, 0, 26); c.fill(); c.restore(); c.beginPath(); c.arc(584, 390, 9, 0, 7); c.fill(); c.beginPath(); c.roundRect(568, 402, 32, 15, [12, 12, 3, 3]); c.fill();
     }
     // Pfeiltasten: Die Taste der aktuellen Richtung leuchtet und federt bei jedem Schritt der Schlange
@@ -173,7 +221,7 @@
       const c = this.c, e = this.e; this.t += dt; c.setTransform(1, 0, 0, 1, 0, 0); this.shake *= Math.exp(-dt / 110); if (this.shake > 0.5) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake); c.drawImage(this.bg, 0, 0); this.hud();
       for (const [cell, it] of e.items) {
         const [x, y] = this.at(cell), age = Math.min(1, (this.t - (this.born?.get(cell) ?? 0)) / 260), k = Q * ease(age) * (it.kind === 'bombe' ? { klein: 1, mittel: 1.15, gross: 1.7 }[it.tier] : { klein: 1, mittel: 1.05, gross: 1.1 }[it.tier]) * (1 + Math.sin(this.t / 260 + cell) * 0.04);
-        if (it.kind === 'bombe') { if (it.tier !== 'gross') { const r = (this.cfg.tiers[it.tier].radius + 0.5) * S; c.save(); c.beginPath(); c.rect(X0, Y0, this.cfg.w * S, this.cfg.h * S); c.clip(); c.fillStyle = `rgba(232,50,79,${0.1 + 0.12 * (1 - it.fuse / it.total)})`; c.beginPath(); c.roundRect(x - r, y - r, r * 2, r * 2, 22); c.fill(); c.restore(); } this.bomb(x, y, k, it.tier, it.fuse / it.total); } else this.apple(x, y, k, it.tier);
+        if (it.kind === 'bombe') { if (it.tier !== 'gross') { const r = (this.cfg.tiers[it.tier].radius + 0.5) * S; c.save(); c.beginPath(); c.rect(X0, Y0, this.cfg.w * S, this.cfg.h * S); c.clip(); c.fillStyle = `rgba(232,50,79,${0.1 + 0.12 * (1 - it.fuse / it.total)})`; c.beginPath(); c.roundRect(x - r, y - r, r * 2, r * 2, 22); c.fill(); c.restore(); } this.bomb(x, y, k, it.tier, it.fuse / it.total); } else this.apple(x, y, k, it.like ? 'like' : it.tier);
         if (it.user && (it.kind === 'bombe' || e.items.size < 60)) { const s = 40 * k; c.drawImage(this.face(it), x - s / 2, y - s / 2 + 3, s, s); }
       }
       this.snake(e.phase === 'run' ? Math.min(1, e.acc / e.pace) : 1);
