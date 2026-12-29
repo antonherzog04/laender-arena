@@ -145,7 +145,7 @@ globalThis.SnakeEngine = class {
 };
 globalThis.SNAKE = {
   w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, fuseMs: 3500, breakMs: 7000, max: { apfel: 130, bombe: 24 }, likesPerApple: 20, followApples: 10, chatPlay: { on: false, everyMs: 8000, apples: 2, bomb: 5 }, // Kommentare „Apfel“ und „Bombe“ statt Geschenktabelle, solange keine Geschenke möglich sind
-  tapTip: { on: true, everyMs: 80000, showMs: 5000 }, // Hinweis „Doppelt tippen“, nur wenn gerade keine Likes kommen
+  tapTip: { on: false, everyMs: 80000, showMs: 5000 }, // Hinweis „Doppelt tippen“, nur wenn gerade keine Likes kommen
   showRules: true, // false blendet die Like- und Follow-Regel im Bild aus
   wave: { everyMs: 15000, apples: 4 },
   // [Stück, Wirkung je Stück]
