@@ -27,7 +27,7 @@ globalThis.Dashboard = class {
     $('actions').innerHTML = Object.values(Conf.ACTIONS).map(a => `<div><dt>${a.name}</dt><dd>${a.info}</dd></div>`).join('');
 
     const name = id => Conf.team(id).name;
-    const LIVE = { verbunden: u => `Verbunden mit @${u}. Echte Geschenke zählen.`, offline: u => `@${u} ist gerade nicht live. Das Spiel verbindet sich von selbst, sobald du live bist.`, 'kein-name': () => 'Auf dem Server fehlt noch dein TikTok-Name (TIKTOK_USER).', 'server-weg': () => 'Der Server antwortet gerade nicht. Neuer Versuch läuft …', fehler: () => 'TikTok antwortet gerade nicht. Neuer Versuch läuft …' };
+    const LIVE = { verbunden: u => `Verbunden mit @${u}. Echte Geschenke zählen.`, offline: u => `@${u} ist gerade nicht live. Das Spiel verbindet sich von selbst, sobald du live bist.`, 'nie-live': u => `TikTok findet für @${u} noch kein Live. Das ist normal, wenn du noch nie live warst. Prüfe sonst, ob der Name stimmt. Sobald du live bist, verbindet sich das Spiel von selbst.`, 'kein-name': () => 'Auf dem Server fehlt noch dein TikTok-Name (TIKTOK_USER).', 'server-weg': () => 'Der Server antwortet gerade nicht. Neuer Versuch läuft …', fehler: () => 'TikTok antwortet gerade nicht. Neuer Versuch läuft …' };
     bus.on('live:status', d => { $('liveInfo').textContent = (LIVE[d.state] ?? (() => 'Verbindung wird aufgebaut …'))(d.user); $('live').dataset.on = d.state === 'verbunden'; });
     if (globalThis.LIVE) { $('liveInfo').textContent = 'Verbindung wird aufgebaut …'; $('simRow').hidden = $('testLikes').hidden = true; $('simInfo').textContent = 'Mit TikTok-Verbindung gibt es keine erfundenen Zuschauer.'; }
     bus.on('live:gifts', () => this.draw());

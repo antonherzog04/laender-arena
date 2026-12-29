@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+import { TikTokLiveConnection, WebcastEvent, ControlEvent, RouteConfig } from 'tiktok-live-connector';
 import { GiftCounter, shortList, userName } from './bridge.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), USER = (process.env.TIKTOK_USER ?? '').trim().replace(/^@/, '');
@@ -60,6 +60,16 @@ async function loop() {
   }
   setStatus('wartet');
 }
+// Fragt zuerst TikTok selbst. Der Signaturdienst (begrenzte Abfragen) kommt nur dran, wenn das nicht reicht.
+// "user_not_found" kommt auch bei Accounts, die noch nie live waren. Jede fünfte Prüfung fragt deshalb alle Quellen.
+let checks = 0;
+async function notLive(c) {
+  try {
+    const r = await RouteConfig.fetchRoomInfoFromApiLive({ webClient: c.webClient, uniqueId: USER }), s = r?.data?.liveRoom?.status;
+    if (s !== undefined) return s === 4 ? 'offline' : null;
+  } catch (e) { if (/user_not_found/.test(e?.message) && ++checks % 5) return 'nie-live'; }
+  try { return await c.fetchIsLive() ? null : 'offline'; } catch (e) { if (/user_not_found/.test(e?.message)) return 'nie-live'; throw e; }
+}
 async function session() {
   const c = new TikTokLiveConnection(USER, { processInitialData: false, ...(process.env.EULER_API_KEY && { apiKey: process.env.EULER_API_KEY }) });
   let done, idle = 0; const over = new Promise(r => { done = r; });
@@ -80,7 +90,7 @@ async function session() {
   });
   const watch = setInterval(() => { idle = wss.clients.size ? 0 : idle + 1; if (idle > 11) done('wartet'); }, 10000); // 2 Minuten ohne Spiel
   try {
-    if (!await c.fetchIsLive()) return 'offline';
+    const off = await notLive(c); if (off) return off;
     await c.connect(); setStatus('verbunden');
     c.fetchAvailableGifts().then(l => { const s = shortList(l); if (s.length) all('gifts', gifts = s); }).catch(e => console.error('Geschenkliste:', e.message));
     return await over;
