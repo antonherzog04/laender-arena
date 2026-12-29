@@ -5,7 +5,7 @@
   globalThis.SnakeView = class {
     constructor(bus, engine, canvas) {
       this.e = engine; this.cfg = engine.cfg; this.cv = canvas; this.c = canvas.getContext('2d'); this.faces = new Map(); this.pics = new Map(); this.bits = []; this.floats = []; this.log = []; this.shake = 0; this.t = 0; this.dir = 0; this.say('Wie lang wird die Schlange?');
-      this.bg = this.board();
+      this.bg = this.board(); this.tipAt = -1e9; this.tipNext = this.cfg.tapTip.everyMs / 2; bus.on('taps', () => { this.tipNext = Math.max(this.tipNext, this.t + 25000); });
       bus.on('snake:item', d => { if (d.user) this.face(d); this.born ??= new Map(); this.born.set(d.cell, this.t); })
         .on('snake:gift', d => { (this.pops ??= {})[d.kind + d.tier] = this.t; this.say(`${this.nick(d.user)} schickt ${this.what(d.kind, d.total, d.tier)}`, d); this.thanks = { ...d, at: this.t }; })
         .on('snake:free', d => { if (d.kind === 'likes') { const n = d.count * this.cfg.likesPerApple, old = this.log.find(l => l.likes && l.user === d.user && this.t - l.at < 12000), text = k => `${fmt(k)} Likes`; if (old) { old.likes += n; old.at = this.t; old.text = text(old.likes); old.rows = null; } else this.note({ user: d.user, pic: d.pic, kind: 'follow', likes: n, text: text(n) }); } if (d.kind === 'chat') (this.pops ??= {})['chat' + d.item] = this.t; this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${d.item === 'bombe' ? 'eine Bombe' : this.what('apfel', d.count)}`, d); })
@@ -205,6 +205,16 @@
       c.save(); c.globalAlpha = Math.max(0, k); c.translate(540, Y0 + 92); c.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k); this.rr(c, -330, -68, 660, 136, 40, INK); this.rr(c, -322, -60, 644, 120, 33, d.kind === 'bombe' ? '#8d1f4a' : '#5fa83c'); c.drawImage(this.face(d), -310, -52, 104, 104); if (im?.complete && im.naturalWidth) c.drawImage(im, 214, -48, 96, 96);
       this.text(`Danke, ${this.nick(d.user)}!`, -192, -22, 42, '#fff', { align: 'left', max: 390 }); this.text(this.what(d.kind, d.total, d.tier), -192, 28, 34, '#ffe9a8', { align: 'left', max: 390, font: 'Nunito, Arial, sans-serif' }); c.restore();
     }
+    // Kurzer Hinweis oben oder unten im Feld, wo der Kopf gerade nicht ist: Ein Herz wird zweimal angetippt
+    tip() {
+      const o = this.cfg.tapTip; if (!o.on) return; const busy = this.fin || this.t - (this.thanks?.at ?? -1e9) < 3500;
+      if (this.t >= this.tipNext && !busy) { this.tipAt = this.t; this.tipTop = this.at(this.e.body[0])[1] > Y0 + this.cfg.h * S / 2; this.tipNext = this.t + o.everyMs; }
+      const a = this.t - this.tipAt; if (a > o.showMs || this.fin) return; const c = this.c, k = a < 260 ? ease(a / 260) : a > o.showMs - 260 ? (o.showMs - a) / 260 : 1, beat = a % 1250, hit = q => { const z = (beat - q) / 260; return z > 0 && z < 1 ? Math.sin(z * Math.PI) : 0; }, push = Math.max(hit(150), hit(430));
+      c.save(); c.globalAlpha = Math.max(0, k); c.translate(540, this.tipTop ? Y0 + 92 - (1 - k) * 60 : Y0 + this.cfg.h * S - 92 + (1 - k) * 60); this.rr(c, -330, -66, 660, 132, 42, INK); this.rr(c, -322, -58, 644, 116, 35, '#b8366b');
+      for (const q of [150, 430]) { const z = (beat - q) / 600; if (z > 0 && z < 1) { c.beginPath(); c.arc(-246, 0, 30 + z * 34, 0, 7); c.lineWidth = 7 * (1 - z); c.strokeStyle = `rgba(255,255,255,${1 - z})`; c.stroke(); } }
+      c.save(); c.translate(-246, 2); c.scale(1.9 - push * 0.45, 1.9 - push * 0.45); c.beginPath(); c.moveTo(0, 17); c.bezierCurveTo(-32, -3, -16, -25, 0, -9); c.bezierCurveTo(16, -25, 32, -3, 0, 17); c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#fff'; c.fill(); c.restore();
+      this.text('Doppelt tippen', -170, -19, 52, '#fff', { align: 'left', max: 400, line: 9 }); this.text(`${fmt(this.cfg.likesPerApple)} Likes = 1 blauer Apfel`, -170, 29, 32, '#ffe9a8', { align: 'left', max: 400, font: 'Nunito, Arial, sans-serif' }); this.apple(272, 4, 1.05 + push * 0.12, 'like'); c.restore();
+    }
     say2() {
       const b = this.bubble; if (!b || this.t - b.at > 1300 || this.fin) return; const c = this.c, [x, y] = this.at(this.e.body[0]), k = ease(Math.min(1, (this.t - b.at) / 160)), up = y - Y0 > 110 ? -1 : 1; c.font = `34px ${HEAD}`; const w = c.measureText(b.text).width + 40, bx = Math.min(1040 - w / 2, Math.max(40 + w / 2, x));
       c.save(); c.translate(bx, y + up * 66); c.scale(k, k); this.rr(c, -w / 2 - 5, -31, w + 10, 62, 28, INK); this.rr(c, -w / 2, -26, w, 52, 23, '#fff'); this.text(b.text, 0, 2, 34, INK); c.restore();
@@ -228,7 +238,7 @@
       for (const r of this.rings ?? []) { const a = (this.t - r.at) / 380; if (a < 1) { c.beginPath(); c.arc(r.x, r.y, r.r * ease(a), 0, 7); c.lineWidth = 26 * (1 - a); c.strokeStyle = `rgba(255,240,170,${1 - a})`; c.stroke(); } } this.rings = this.rings?.filter(r => this.t - r.at < 380);
       for (const b of this.bits) { b.life -= dt; b.vy += dt * 0.7; b.x += b.vx * dt / 1000; b.y += b.vy * dt / 1000; c.globalAlpha = Math.max(0, Math.min(1, b.life / b.max * 1.6)); c.fillStyle = b.color; c.beginPath(); c.arc(b.x, b.y, b.size / 2, 0, 7); c.fill(); } c.globalAlpha = 1; this.bits = this.bits.filter(b => b.life > 0 && b.y < 1950);
       for (const f of this.floats) { const a = (this.t - f.at) / 1100; c.globalAlpha = Math.max(0, Math.min(1, 2.4 - a * 2.4)); this.text(f.text, f.x, f.y - a * 70, 46 * f.k, f.color, { max: 460, line: 13 }); } c.globalAlpha = 1; this.floats = this.floats.filter(f => this.t - f.at < 1100);
-      this.say2(); this.card(); if (this.fin) this.finish();
+      this.say2(); this.card(); this.tip(); if (this.fin) this.finish();
     }
   };
 }
