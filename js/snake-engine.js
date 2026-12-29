@@ -5,7 +5,7 @@ globalThis.SnakeEngine = class {
   constructor(bus, cfg, random = Math.random, saved = {}) {
     this.bus = bus; this.cfg = cfg; this.rnd = random; this.W = cfg.w; this.H = cfg.h; this.N = cfg.w * cfg.h;
     this.wins = { apfel: saved.apfel || 0, bombe: saved.bombe || 0 }; this.best = saved.best || 0;
-    this.queue = []; this.likes = new Map(); this.followed = new Set(); this.side = new Map(); this.round = 0; this.clock = 0;
+    this.queue = []; this.likes = new Map(); this.followed = new Set(); this.side = new Map(); this.wrote = new Map(); this.board = { apfel: new Map(), bombe: new Map() }; this.quiet = 0; this.round = 0; this.clock = 0;
     bus.on('gift', g => this.gift(g)).on('taps', l => l.forEach(t => this.taps(t))).on('follow', f => this.follow(f)).on('chat', c => this.chat(c));
   }
   // Zufälliger Rundweg: Außenkante eines Zufallsbaums auf einem halb so feinen Raster
@@ -31,7 +31,7 @@ globalThis.SnakeEngine = class {
   dist(a, b) { const W = this.W; return Math.max(Math.abs(a % W - b % W), Math.abs((a / W | 0) - (b / W | 0))); }
 
   start() {
-    this.round++; this.makeCycle(); this.items = new Map(); this.grow = []; this.phase = 'run'; this.acc = 0;
+    this.round++; this.makeCycle(); this.items = new Map(); this.grow = []; this.phase = 'run'; this.acc = 0; this.helped = new Map();
     let c = Math.floor(this.rnd() * this.N); this.body = [c]; for (let i = 1; i < this.cfg.start; i++) this.body.unshift(c = this.next[c]);
     this.owners = this.body.map(() => null); this.prev = [...this.body]; this.top = this.body.length;
     this.bus.emit('snake:start', { round: this.round }); this.fill();
@@ -40,9 +40,17 @@ globalThis.SnakeEngine = class {
     if (!this.phase) return; this.clock += ms;
     if (this.phase === 'end') { if ((this.left -= ms) <= 0) this.start(); return; }
     for (const [c, it] of [...this.items]) if (it.kind === 'bombe' && this.items.get(c) === it && (it.fuse -= ms) <= 0) { this.boom(c, it, false); if (this.phase !== 'run') return; }
-    this.acc += ms; while (this.phase === 'run' && this.acc >= this.cfg.stepMs) { this.acc -= this.cfg.stepMs; this.step(); }
-    if (this.phase === 'run') this.fill();
+    this.acc += ms; while (this.phase === 'run' && this.acc >= this.pace) { this.acc -= this.pace; this.step(); }
+    if (this.phase !== 'run') return;
+    // Ist gerade nichts los, kommen von selbst ein paar Äpfel dazu
+    this.quiet = this.queue.length || this.count('apfel') > 1 ? 0 : this.quiet + ms;
+    if (this.quiet >= this.cfg.wave.everyMs) { this.quiet = 0; for (let i = 0; i < this.cfg.wave.apples; i++) this.queue.push({ kind: 'apfel', tier: 'klein', value: 1 }); this.bus.emit('snake:wave', { count: this.cfg.wave.apples }); }
+    this.fill();
   }
+
+  // Liegt viel Futter da, wird die Schlange schneller
+  get pace() { return this.cfg.stepMs - (this.cfg.stepMs - this.cfg.fastMs) * Math.min(1, this.count('apfel') / 25); }
+  count(k) { let n = 0; for (const i of this.items.values()) if (i.kind === k) n++; return n; }
 
   // ---------- Weg ----------
   target() {
@@ -71,29 +79,34 @@ globalThis.SnakeEngine = class {
   }
   boom(cell, it, touched) {
     this.items.delete(cell); const r = this.cfg.tiers[it.tier].radius, hit = touched || this.body.some(c => this.dist(c, cell) <= r);
-    const dead = hit && this.body.length - it.value < this.cfg.min, lost = dead ? [] : hit ? this.body.splice(this.body.length - it.value) : [];
+    // Kleine Bomben kürzen nur bis zur Mindestlänge, erst dicke Bomben können die Runde beenden
+    const left = this.body.length - it.value, dead = hit && left < this.cfg.min && it.tier !== 'klein', lost = dead || !hit ? [] : this.body.splice(Math.max(this.cfg.min, left));
     if (lost.length) { this.owners.length = this.body.length; this.prev.length = Math.min(this.prev.length, this.body.length); }
     this.bus.emit('snake:boom', { cell, hit, radius: r, lost, ...it, dead });
     if (dead) this.end('bombe', it.user, it.pic);
   }
   end(winner, user, pic) {
     this.phase = 'end'; this.left = this.cfg.breakMs; this.wins[winner]++; const record = this.top > this.best; if (record) this.best = this.top;
-    const n = new Map(); for (const o of this.owners) if (o) n.set(o.user, (n.get(o.user) ?? 0) + 1);
-    this.bus.emit('snake:end', { winner, user, pic, length: this.top, record, wins: { ...this.wins }, best: this.best, top: [...n].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([u]) => u) });
+    const star = [...this.helped.values()].sort((a, b) => b.n - a.n)[0] ?? null;
+    this.bus.emit('snake:end', { winner, user, pic, length: this.top, record, wins: { ...this.wins }, best: this.best, star });
   }
 
   // ---------- Äpfel und Bomben ----------
-  // Große Mengen werden zu höchstens zehn stärkeren Teilen gebündelt, es geht nichts verloren.
-  add(kind, tier, count, user, pic) {
-    const one = this.cfg.tiers[tier][kind], parts = Math.min(10, count);
-    for (let i = 0; i < parts; i++) if (this.queue.length < 3000) this.queue.push({ kind, tier, value: one * (Math.floor(count / parts) + (i < count % parts ? 1 : 0)), user, pic });
+  // Sehr große Mengen werden zu höchstens 320 stärkeren Teilen gebündelt, es geht nichts verloren.
+  add(kind, tier, pieces, user, pic, value = 1) {
+    const parts = Math.min(320, pieces); for (let i = 0; i < parts; i++) if (this.queue.length < 5000) this.queue.push({ kind, tier, value: value * (Math.floor(pieces / parts) + (i < pieces % parts ? 1 : 0)), user, pic });
+    const list = this.board[kind], old = list.get(user); list.set(user, { user, pic: pic ?? old?.pic, n: (old?.n ?? 0) + pieces * value });
+    if (list.size > 3000) list.delete([...list.values()].sort((a, b) => a.n - b.n)[0].user);
+    if (kind === 'apfel') { const h = this.helped?.get(user); this.helped?.set(user, { user, pic: pic ?? h?.pic, n: (h?.n ?? 0) + pieces * value }); }
+    this.best5 = null;
   }
+  top5(kind) { this.best5 ??= {}; return this.best5[kind] ??= [...this.board[kind].values()].sort((a, b) => b.n - a.n).slice(0, 5); }
   put(it, cell) { if (it.kind === 'bombe') it.fuse = it.total = this.cfg.fuseMs; this.items.set(cell, it); this.bus.emit('snake:item', { cell, ...it }); }
   fill() {
-    const count = k => { let n = 0; for (const i of this.items.values()) if (i.kind === k) n++; return n; }, free = () => { const b = new Set(this.body), l = []; for (let c = 0; c < this.N; c++) if (!b.has(c) && !this.items.has(c)) l.push(c); return l; };
+    const count = k => this.count(k), free = () => { const b = new Set(this.body), l = []; for (let c = 0; c < this.N; c++) if (!b.has(c) && !this.items.has(c)) l.push(c); return l; };
     for (const kind of ['apfel', 'bombe']) {
-      let n = count(kind);
-      while (n < this.cfg.max[kind]) {
+      let n = count(kind), drop = 0;
+      while (n < this.cfg.max[kind] && drop++ < 2) { // fallen nacheinander, nicht alle auf einmal
         const i = this.queue.findIndex(q => q.kind === kind); if (i < 0) break;
         const f = free(), h = this.body[0], away = f.filter(c => this.dist(c, h) >= 2); if (!f.length) break;
         const r = this.cfg.tiers[this.queue[i].tier].radius, close = kind === 'bombe' ? away.filter(c => this.body.some(b => this.dist(b, c) <= r)) : [], l = close.length ? close : away.length ? away : f;
@@ -109,26 +122,31 @@ globalThis.SnakeEngine = class {
     gift = String(gift ?? '').trim(); if (!gift) return; user = this.name(user); coins = Number(coins) || 0;
     // Geschenke außerhalb der Tabelle zählen nach Preis für die Seite, die der Zuschauer zuletzt im Chat genannt hat
     const def = Conf.findGift(this.cfg, gift) ?? { team: this.side.get(user) ?? 'apfel', tier: coins >= 400 ? 'gross' : coins >= 15 ? 'mittel' : 'klein' };
-    const n = Math.min(9999, Math.max(1, Math.floor(Number(count)) || 1)); this.add(def.team, def.tier, n, user, pic);
-    this.bus.emit('snake:gift', { user, pic, gift, kind: def.team, tier: def.tier, count: n });
+    const n = Math.min(9999, Math.max(1, Math.floor(Number(count)) || 1)); const [pieces, value] = this.cfg.tiers[def.tier][def.team]; this.add(def.team, def.tier, n * pieces, user, pic, value);
+    this.bus.emit('snake:gift', { user, pic, gift, kind: def.team, tier: def.tier, count: n, total: n * pieces, value });
   }
   taps({ user, pic, count }) {
     if (!(count > 0)) return; user = this.name(user); const sum = (this.likes.get(user) ?? 0) + Math.min(1000, count), n = Math.floor(sum / this.cfg.likesPerApple);
     this.likes.delete(user); this.likes.set(user, sum % this.cfg.likesPerApple); if (this.likes.size > 5000) this.likes.delete(this.likes.keys().next().value);
-    if (n && this.queue.length < 200) { this.add('apfel', 'klein', n, user, pic); this.bus.emit('snake:free', { kind: 'likes', user, count: n }); }
+    if (n && this.queue.length < 600) { this.add('apfel', 'klein', n, user, pic); this.bus.emit('snake:free', { kind: 'likes', user, pic, count: n }); }
   }
   follow({ user, id, pic }) {
     user = this.name(user); const key = String(id ?? user); if (this.followed.has(key)) return; this.followed.add(key); if (this.followed.size > 20000) this.followed.delete(this.followed.values().next().value);
-    this.add('apfel', 'klein', this.cfg.followApples, user, pic); this.bus.emit('snake:free', { kind: 'follow', user, count: this.cfg.followApples });
+    this.add('apfel', 'klein', this.cfg.followApples, user, pic); this.bus.emit('snake:free', { kind: 'follow', user, pic, count: this.cfg.followApples });
   }
-  chat({ user, text }) {
-    const t = String(text ?? '').toLowerCase(), b = /bomb|💣/.test(t), a = /apfel|äpfel|apple|🍎/.test(t); if (a === b) return;
-    this.side.set(this.name(user), b ? 'bombe' : 'apfel'); if (this.side.size > 5000) this.side.delete(this.side.keys().next().value);
+  // A oder B im Chat: kostenlos ein Apfel oder eine kleine Bombe, je Zuschauer nur alle paar Sekunden
+  chat({ user, text, pic }) {
+    const t = String(text ?? '').trim().toLowerCase(), b = /bomb|💣/.test(t) || /^b+[!. ]*$/.test(t), a = /apfel|äpfel|apple|🍎/.test(t) || /^a+[!. ]*$/.test(t); if (a === b) return;
+    user = this.name(user); const kind = b ? 'bombe' : 'apfel'; this.side.set(user, kind); if (this.side.size > 5000) this.side.delete(this.side.keys().next().value);
+    if (this.clock - (this.wrote.get(user) ?? -1e9) < this.cfg.chatMs || this.queue.length > 600) return;
+    this.wrote.delete(user); this.wrote.set(user, this.clock); if (this.wrote.size > 5000) this.wrote.delete(this.wrote.keys().next().value);
+    this.add(kind, 'klein', 1, user, pic, b ? 2 : 1); this.bus.emit('snake:free', { kind: 'chat', item: kind, user, pic, count: 1 });
   }
 };
 globalThis.SNAKE = {
-  w: 16, h: 20, start: 6, min: 3, stepMs: 110, fuseMs: 3500, breakMs: 7000, max: { apfel: 20, bombe: 10 }, likesPerApple: 30, followApples: 3,
-  tiers: { klein: { apfel: 1, bombe: 2, radius: 1 }, mittel: { apfel: 12, bombe: 14, radius: 3 }, gross: { apfel: 60, bombe: 60, radius: 99 } },
+  w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, fuseMs: 3500, breakMs: 7000, max: { apfel: 130, bombe: 24 }, likesPerApple: 20, followApples: 10, chatMs: 5000, wave: { everyMs: 15000, apples: 4 },
+  // [Stück, Wirkung je Stück]
+  tiers: { klein: { apfel: [20, 1], bombe: [6, 2], radius: 1 }, mittel: { apfel: [100, 1], bombe: [15, 5], radius: 2 }, gross: { apfel: [320, 1], bombe: [1, 200], radius: 99 } },
   chat: { block: '' },
   columns: [{ team: 'apfel', gifts: [['rose', 'Rose'], ['donut', 'Donut, Doughnut'], ['galaxy', 'Galaxy']] }, { team: 'bombe', gifts: [['gg', 'GG'], ['parfum', 'Perfume'], ['feuerwerk', 'Fireworks']] }]
     .map(c => ({ ...c, gifts: c.gifts.map(([icon, name]) => ({ icon, name })) })),
