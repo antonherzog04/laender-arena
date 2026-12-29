@@ -59,6 +59,7 @@ Aufnahmen: United States Navy Band, https://archive.org/details/us-navy-band-nat
 | `state` | `{ fighters: [{ id, hp, max, wins }] }` |
 | `wins` | `{ wins: { DE: 3 } }` |
 | `bonus` | `{ kind: 'follow' oder 'likes', teams, points, user, total }` |
+| `visit` | `{ user, team }`, Land kam durch einen Kommentar |
 | `likes:state` | `{ total, now, every }` |
 | `blow` | `{ a, b, hits }` |
 | `action` | `{ user, gift, icon, tier, action, count, team, points, hits, ms }` |
@@ -82,7 +83,7 @@ Test in der Browser-Konsole: `arena.bus.emit('gift', { user: 'Mia', gift: 'Rose'
 - Der Server verbindet sich nur mit TikTok, solange ein Spielfenster offen ist, und versucht es von selbst neu, bis du live bist.
 - Bei Geschenkserien zählt nur der Zuwachs. Nach einem Verbindungsabbruch werden verpasste Geschenke nachgeliefert (die letzten 500, solange der Server läuft).
 - Bilder, Namen und Preise kommen aus der Geschenkliste des Lives. Nicht zugeordnete Geschenke zählen nach ihrem Preis: 10 Coins sind 1 Leben, mindestens der Wert ihrer Stufe.
-- Mit Verbindung ist die Simulation immer aus.
+- Mit Verbindung ist die Simulation immer aus. Länder kommen dann nur durch Kommentare, Geschenke, Follows und Likes; Hai und Zufallsländer lassen sich im Dashboard wieder einschalten.
 
 **Render (kostenloser Tarif):** Repository verbinden, `render.yaml` wird erkannt, `TIKTOK_USER` eintragen. `EULER_API_KEY` ist freiwillig und lässt sich später unter Environment ergänzen.
 

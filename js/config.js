@@ -4,8 +4,8 @@
   const TEAMS = [
     ['DE', 'Deutschland', { h: ['#222222', '#e2231a', '#ffce00'] }, 'germany'],
     ['AT', 'Österreich', { h: ['#e5253b', '#ffffff', '#e5253b'] }, 'austria oesterreich'],
-    ['CH', 'Schweiz', { x: 'kreuz' }, 'switzerland suisse'],
-    ['TR', 'Türkei', { x: 'mond' }, 'turkey tuerkei türkiye turkiye'],
+    ['CH', 'Schweiz', { x: 'kreuz' }, 'switzerland suisse schweitz'],
+    ['TR', 'Türkei', { x: 'mond' }, 'turkey tuerkei türkiye turkiye turkei'],
     ['IT', 'Italien', { v: ['#12994b', '#ffffff', '#d92b3a'] }, 'italy italia'],
     ['FR', 'Frankreich', { v: ['#2348b5', '#ffffff', '#ee3340'] }, 'france'],
     ['PL', 'Polen', { h: ['#ffffff', '#e01f47'] }, 'poland polska'],
@@ -57,11 +57,14 @@
   ].map(col => col.map(([icon, name]) => ({ icon, name })));
 
   const DEFAULTS = {
-    v: 5, roundSec: 300, breakSec: 8, fight: 'blasen', // oder 'nah'
+    v: 6, roundSec: 300, breakSec: 8, fight: 'blasen', // oder 'nah'
     tiers: { klein: { action: 'push', points: 1 }, mittel: { action: 'wurf', points: 10 }, gross: { action: 'welle', points: 100 } },
     columns: ['DE', 'AT', 'CH', 'TR', 'IT', 'FR', 'PL', 'ES'].map((team, i) => ({ team, gifts: SETS[i] })),
-    shark: { on: true, hp: 10, waitSec: 10 },
-    autoFill: { on: true, waitSec: 25 },
+    // Mit TikTok-Verbindung kommen Länder nur durch echte Zuschauer
+    shark: { on: !globalThis.LIVE, hp: 10, waitSec: 10 },
+    autoFill: { on: !globalThis.LIVE, waitSec: 25 },
+    comment: { on: true, points: 3 }, // Ländername im Chat bringt das Land in die Arena
+    chat: { on: true, block: '' }, // Chat im Bild, gesperrte Wörter mit Komma
     follow: { on: true, points: 5 }, // Leben für das Land des neuen Followers
     likes: { on: true, every: 2000, points: 10 }, // alle 2.000 Likes: Leben für alle in der Arena
     music: { on: true, volume: 80, minSec: 0 },
@@ -85,12 +88,14 @@
     const columns = (Array.isArray(c.columns) ? c.columns : []).filter(k => k && TEAMS.some(t => t.id === k.team) && !used.has(k.team) && used.add(k.team)).slice(0, 10)
       .map(k => ({ team: k.team, gifts: T.map((_, i) => ({ icon: ICONS[k.gifts?.[i]?.icon] ? k.gifts[i].icon : 'paket', name: String(k.gifts?.[i]?.name ?? '').trim().slice(0, 60), ...(okImg(k.gifts?.[i]?.img) && { img: k.gifts[i].img }) })) }));
     return {
-      v: 5, roundSec: int(c.roundSec, 10, 3600, d.roundSec), breakSec: int(c.breakSec, 3, 120, d.breakSec),
+      v: 6, roundSec: int(c.roundSec, 10, 3600, d.roundSec), breakSec: int(c.breakSec, 3, 120, d.breakSec),
       fight: c.fight === 'nah' ? 'nah' : 'blasen',
       tiers: Object.fromEntries(T.map(t => [t, { action: ACTIONS[c.tiers?.[t]?.action] ? c.tiers[t].action : d.tiers[t].action, points: int(c.tiers?.[t]?.points, 1, 100000, d.tiers[t].points) }])),
       columns: columns.length >= 2 ? columns : d.columns,
-      shark: { on: c.shark?.on !== false, hp: int(c.shark?.hp, 1, 10000, d.shark.hp), waitSec: int(c.shark?.waitSec, 3, 600, d.shark.waitSec) },
-      autoFill: { on: c.autoFill?.on !== false, waitSec: int(c.autoFill?.waitSec, 3, 600, d.autoFill.waitSec) },
+      shark: { on: (c.shark?.on ?? d.shark.on) !== false, hp: int(c.shark?.hp, 1, 10000, d.shark.hp), waitSec: int(c.shark?.waitSec, 3, 600, d.shark.waitSec) },
+      autoFill: { on: (c.autoFill?.on ?? d.autoFill.on) !== false, waitSec: int(c.autoFill?.waitSec, 3, 600, d.autoFill.waitSec) },
+      comment: { on: c.comment?.on !== false, points: int(c.comment?.points, 1, 1000, d.comment.points) },
+      chat: { on: c.chat?.on !== false, block: String(c.chat?.block ?? '').slice(0, 1000) },
       follow: { on: c.follow?.on !== false, points: int(c.follow?.points, 1, 100000, d.follow.points) },
       likes: { on: c.likes?.on !== false, every: int(c.likes?.every, 10, 1000000, d.likes.every), points: int(c.likes?.points, 1, 100000, d.likes.points) },
       music: { on: c.music?.on !== false, volume: int(c.music?.volume, 0, 100, d.music.volume), minSec: int(c.music?.minSec, 0, 300, d.music.minSec) },
@@ -115,9 +120,15 @@
     for (const k of c.columns ?? []) for (const g of k?.gifts ?? []) if (swap[g?.name] && !g.img) [g.icon, g.name] = swap[g.name];
   }
   // Gespeicherte Einstellungen von früher: alte Standardwerte werden auf die neuen gehoben
-  function load() { try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && !c.v && c.roundSec === 180) c.roundSec = 300; if (c && !(c.v >= 4) && c.music?.minSec === 12) c.music.minSec = 0; if (c && !(c.v >= 5)) swapOld(c); return clean(c); } catch { return clean(null); } }
+  function load() { try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && !c.v && c.roundSec === 180) c.roundSec = 300; if (c && !(c.v >= 4) && c.music?.minSec === 12) c.music.minSec = 0; if (c && !(c.v >= 5)) swapOld(c); if (c && !(c.v >= 6) && globalThis.LIVE) { delete c.shark; delete c.autoFill; } return clean(c); } catch { return clean(null); } }
   function save(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); return true; } catch { return false; } } // ohne Speicher läuft es trotzdem
 
+  // Was im Bild erscheint: keine Links, keine groben Beleidigungen
+  const BAD = ['hurensohn', 'hure', 'fotze', 'nazi', 'hitler', 'nigger', 'nigga', 'faggot', 'schwuchtel', 'kanake', 'fick', 'fuck', 'bitch', 'wichser', 'missgeburt', 'spast'];
+  const isBad = (c, s) => { const words = String(s).toLowerCase().normalize('NFKC').match(/[\p{L}\d]+/gu) ?? []; return [...BAD, ...names(c.chat.block)].some(b => words.some(w => w.startsWith(b)) || (b.includes(' ') && words.join(' ').includes(b))); };
+  const nick = (c, u) => (isBad(c, u) ? 'Zuschauer' : u);
+  const chatText = (c, s) => { s = String(s ?? '').replace(/(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|de|net|org|gg|me|ly|io|ru|link|shop)\b\S*/gi, '').replace(/\s+/g, ' ').replace(/(.)\1{4,}/gu, '$1$1$1').trim().slice(0, 120); return isBad(c, s) ? '' : s; };
+
   const SHARK = { id: 'HAI', name: 'Hai' };
-  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, liveGift, picture, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
+  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, liveGift, picture, nick, chatText, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
 })();

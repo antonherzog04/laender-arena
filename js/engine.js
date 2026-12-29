@@ -1,12 +1,12 @@
 // Spielregeln, ohne Grafik.
-// Eingang: gift, chat, follow, likes, fight, cmd:*. Ausgang: round:*, state, enter, action, bonus, likes:state, blow, out, join.
+// Eingang: gift, chat, follow, likes, fight, cmd:*. Ausgang: round:*, state, enter, action, bonus, likes:state, visit, blow, out, join.
 globalThis.Engine = class {
   constructor(bus, getConfig, random = Math.random, wins = {}) {
     this.wins = { ...wins }; // Siege je Land, bleiben über alle Runden erhalten
     this.bus = bus; this.cfg = getConfig; this.rnd = random;
     this.phase = 'idle'; this.paused = false; this.round = 0; this.clock = 0; this.left = 0; this.alone = 0;
     this.fighters = new Map(); this.users = new Map(); this.pending = []; this.champion = null; this.lastWinner = null;
-    this.followed = new Set(); this.likeBase = null; this.likeRoom = null;
+    this.followed = new Set(); this.visits = new Map(); this.likeBase = null; this.likeRoom = null;
     bus.on('cmd:resetwins', () => { this.wins = {}; bus.emit('wins', { wins: {} }); this.state(); });
     bus.on('gift', g => this.gift(g)).on('chat', c => this.chat(c)).on('fight', f => this.fight(f)).on('follow', f => this.follow(f)).on('likes', l => this.likes(l))
       .on('cmd:restart', () => { this.champion = null; this.start(); }).on('cmd:end', () => ['wait', 'run'].includes(this.phase) && this.end())
@@ -128,13 +128,21 @@ globalThis.Engine = class {
   }
 
   // Ein Kommentar mit Ländername merkt das Land für Geschenke, die keiner Spalte zugeordnet sind.
+  // Ist das Land nicht in der Arena, kommt es dadurch mit wenig Leben dazu.
   chat({ user, text }) {
-    const words = String(text ?? '').toLowerCase().match(/[\p{L}]+/gu) ?? [], line = ` ${words.join(' ')} `;
-    const id = this.cfg().columns.map(c => c.team).find(t => { const d = Conf.team(t); return [d.name, d.id, ...d.alias].some(a => { a = a.toLowerCase(); return words.length === 1 ? words[0] === a : a.length > 2 && line.includes(` ${a} `); }); });
+    const flags = new Set(); // 🇹🇷 zählt wie TR
+    text = String(text ?? '').replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, f => { flags.add([...f].map(x => String.fromCharCode(x.codePointAt(0) - 0x1F1E6 + 65)).join('')); return ' '; });
+    const words = text.toLowerCase().match(/[\p{L}]+/gu) ?? [], line = ` ${words.join(' ')} `;
+    const id = this.cfg().columns.map(c => c.team).find(t => { const d = Conf.team(t); return flags.has(t) || [d.name, d.id, ...d.alias].some(a => { a = a.toLowerCase(); return words.length === 1 ? words[0] === a : a.length > 2 && line.includes(` ${a} `); }); });
+    if (!id) return;
     user = this.cleanUser(user);
-    if (!id || this.users.get(user) === id) return;
-    this.users.delete(user); this.users.set(user, id); if (this.users.size > 5000) this.users.delete(this.users.keys().next().value);
-    this.bus.emit('join', { user, team: id });
+    if (this.users.get(user) !== id) {
+      this.users.delete(user); this.users.set(user, id); if (this.users.size > 5000) this.users.delete(this.users.keys().next().value);
+      this.bus.emit('join', { user, team: id });
+    }
+    if (!this.cfg().comment.on || this.fighters.has(id) || this.clock - (this.visits.get(user) ?? -1e9) < 20000) return;
+    this.visits.delete(user); this.visits.set(user, this.clock); if (this.visits.size > 5000) this.visits.delete(this.visits.keys().next().value);
+    this.whenActive(() => { if (this.fighters.has(id)) return; this.enter(id, this.cfg().comment.points); this.bus.emit('visit', { user, team: id }); this.state(); });
   }
   cleanUser(u) { return String(u ?? '').trim().slice(0, 24) || 'Zuschauer'; }
 

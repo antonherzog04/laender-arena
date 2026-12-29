@@ -19,6 +19,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     this.add.rectangle(0, 600, 1080, 390, 0x12355a).setOrigin(0); // verdeckt Lottis Unterkörper und die Strahlen
     this.add.image(0, 566, 'ledge').setOrigin(0);
     this.add.image(CX, CY, 'arena'); this.lamps = this.add.image(CX, CY, 'lamps');
+    this.callText = this.add.container(CX, 1330, [this.add.text(0, -42, 'Schreib dein Land', { ...HEAD, fontSize: 74, color: '#17324d' }).setOrigin(0.5), this.add.text(0, 42, 'in den Chat!', { ...HEAD, fontSize: 74, color: '#e8324f' }).setOrigin(0.5)]).setVisible(false);
     this.ballLayer = this.add.container();
 
     const em = (key, o) => this.add.particles(0, 0, key, { emitting: false, maxAliveParticles: 90, ...o });
@@ -30,7 +31,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
       confetti: em('confetti', { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-380, -40, 760, 160) }, speedY: { min: 200, max: 420 }, speedX: { min: -60, max: 60 }, rotate: { start: 0, end: 720 }, lifespan: 2600, tint: [0xff5f7e, 0xffe14d, 0x58d3ff, 0x6fd069, 0xffffff], maxAliveParticles: 160 }).setDepth(12),
     };
     this.ring = this.add.image(CX, CY, 'ring').setVisible(false);
-    this.makeHud(); this.makeWinner();
+    this.makeHud(); this.makeChat(); this.makeWinner();
     // Feste Vorräte statt ständig neuer Objekte: bleibt auch nach Stunden schnell.
     this.flyers = this.pool(16, () => this.add.image(0, 0, 'gift-rose').setDepth(15));
     this.shots = this.pool(20, () => this.add.image(0, 0, 'bubble').setDepth(7));
@@ -40,7 +41,9 @@ globalThis.ArenaScene = class extends Phaser.Scene {
       .on('round:pause', d => this.onPause(d)).on('enter', d => this.onEnter(d)).on('state', d => this.onState(d)).on('blow', d => this.onBlow(d))
       .on('action', d => this.onAction(d)).on('out', d => this.onOut(d))
       .on('live:gifts', () => this.drawTable()).on('wins', d => { this.wins = d.wins; this.drawTable(); })
-      .on('join', d => this.live(`${d.user} ist im Team ${Conf.team(d.team).name.replace('Team ', '')}`)).on('config', () => { this.drawTable(); this.drawBonus(); })
+      .on('join', d => this.live(`${this.nick(d.user)} ist im Team ${Conf.team(d.team).name.replace('Team ', '')}`))
+      .on('chat', d => { const text = Conf.chatText(this.cfg(), d.text); if (text) this.say(d.user, text); })
+      .on('visit', d => this.live(`${this.nick(d.user)} bringt ${Conf.team(d.team).name} in die Arena!`)).on('config', () => { this.drawTable(); this.drawBonus(); this.placeChat(); })
       .on('likes:state', d => this.drawBonus(d)).on('bonus', d => this.onBonus(d));
     this.bus.emit('scene:ready');
   }
@@ -64,6 +67,37 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     this.ribbon = this.add.container(CX, 1196, [this.add.image(0, 0, 'ribbon'), this.ribbonText = this.add.text(0, -8, '', { ...HEAD, fontSize: 58 }).setOrigin(0.5)]).setDepth(8).setVisible(false);
     this.pauseText = this.add.text(CX, CY, 'Pause', { ...HEAD, fontSize: 130, stroke: Art.INK, strokeThickness: 24 }).setOrigin(0.5).setDepth(30).setVisible(false);
   }
+  // ---------- Chat im Bild ----------
+  nick(u) { return Conf.nick(this.cfg(), u); }
+  makeChat() {
+    this.lines = []; this.chatBg = this.add.graphics();
+    this.rows = Array.from({ length: 5 }, (_, i) => { const y = 176 + i * 64; return { y, icon: this.add.image(52, y, 'gift-rose').setScale(0.46), name: this.add.text(0, y, '', { ...TEXT, fontSize: 30, color: '#ffe14d' }).setOrigin(0, 0.5), text: this.add.text(0, y, '', { ...TEXT, fontSize: 30 }).setOrigin(0, 0.5) }; });
+    this.thanksBg = this.add.graphics(); this.thanksIcon = this.add.image(-205, 0, 'gift-rose').setScale(0.8); this.thanksText = this.add.text(32, 0, '', { ...HEAD, fontSize: 40 }).setOrigin(0.5);
+    this.thanksBg.fillStyle(0x17324d).fillRoundedRect(-262, -50, 524, 100, 34).fillStyle(0xe8324f).fillRoundedRect(-254, -42, 508, 84, 27);
+    this.thanks = this.add.container(780, 432, [this.thanksBg, this.thanksIcon, this.thanksText]).setVisible(false);
+    this.placeChat();
+  }
+  placeChat() { const on = this.cfg().chat.on; this.mascot.place(on ? 780 : CX, on ? 0.8 : 1); this.thanks.x = on ? 780 : CX; this.drawChat(); }
+  // Neue Zeilen kommen unten dazu, die ältesten fallen oben raus. Höchstens fünfmal pro Sekunde neu zeichnen.
+  say(user, text, gift) {
+    this.lines.push({ user: this.nick(user), text, gift }); if (this.lines.length > 5) this.lines.shift();
+    if (!this.chatTimer) this.chatTimer = this.time.delayedCall(200, () => { this.chatTimer = null; this.drawChat(); });
+  }
+  cut(t, str, w) { t.setText(str); let a = Array.from(str); while (t.width > w && a.length > 1) { a = a.slice(0, Math.max(1, Math.min(a.length - 1, Math.floor(a.length * w / t.width)))); t.setText(a.join('').trimEnd() + '…'); } }
+  drawChat() {
+    const on = this.cfg().chat.on, skip = 5 - this.lines.length; this.chatBg.clear();
+    this.rows.forEach((r, i) => {
+      const l = on ? this.lines[i - skip] : null, show = !!l; r.icon.setVisible(show && !!l.gift); r.name.setVisible(show); r.text.setVisible(show); if (!l) return;
+      const x = l.gift ? 84 : 36; if (l.gift) { const big = l.gift.scale ?? 0.46; r.icon.setTexture(l.gift.key).setScale(big); }
+      this.cut(r.name, l.gift ? l.user : l.user + ':', 170); r.name.x = x; r.text.x = x + r.name.width + 10; this.cut(r.text, l.text, 452 - r.text.x);
+      this.chatBg.fillStyle(l.gift ? 0xe8324f : 0x17324d, l.gift ? 0.92 : 0.72).fillRoundedRect(18, r.y - 28, r.text.x + r.text.width + 4, 56, 24);
+    });
+  }
+  thank(text, key, scale) {
+    this.tweens.killTweensOf(this.thanks); this.thanksIcon.setTexture(key).setScale(scale); this.fit(this.thanksText.setText(text), 390);
+    this.thanks.setVisible(true).setAlpha(1).setScale(0.3); this.tweens.add({ targets: this.thanks, scale: 1, duration: 260, ease: 'Back.out' });
+    this.tweens.add({ targets: this.thanks, alpha: 0, delay: 2200, duration: 250, onComplete: () => this.thanks.setVisible(false) });
+  }
   // Zähler bis zum nächsten Like-Bonus und Hinweis auf den Follow-Bonus
   drawBonus(d = this.likeState ?? { now: 0 }) {
     const c = this.cfg(), l = c.likes, now = Math.min(d.now, l.every), key = JSON.stringify([now, l, c.follow]); if (key === this.bonusKey) return; this.bonusKey = key; this.likeState = d;
@@ -75,9 +109,11 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     if (c.follow.on) { this.followBox.fillStyle(0x17324d).fillRoundedRect(716, 496, 344, 60, 30); this.fit(this.followText.setText(`Folgen: +${fmt(c.follow.points)} Leben`), 310); }
   }
   onBonus({ kind, teams, points, user, total }) {
+    if (user) { user = this.nick(user); this.say(user, 'folgt dir jetzt!', { key: 'heart', scale: 0.42 }); }
     const land = Conf.team(teams[0]).name;
     this.live(kind === 'follow' ? `${user} folgt jetzt!  •  ${land} +${fmt(points)}` : `${fmt(total)} Likes!  •  Alle Länder +${fmt(points)}`);
     if (document.hidden) return;
+    if (kind === 'follow') this.thank(`Danke, ${user}!`, 'heart', 0.8);
     this.mascot.react(kind === 'follow' ? 2 : 3); if (kind === 'likes') { this.shout(`${fmt(total)} Likes!`); this.pulse(this.likeHeart, 0.5); }
     for (const id of teams) { const f = this.fighters.get(id); if (!f) continue; f.safe = Math.max(f.safe, this.time.now + 1100); this.grow(f, 1.25, 250); this.fx.heart.explode(kind === 'follow' ? 8 : 12, f.x, f.y - 40); this.float(f.x, f.y - 120, '+' + fmt(points), '#ff9ec4', 1.1); }
   }
@@ -137,6 +173,8 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   onTick({ phase, left, alone }) {
     const t = clock(left);
     if (t !== this.shown) { this.shown = t; this.timeText.setText(t); if (phase === 'run' && left <= 10000 && left > 0) { this.timeText.setColor('#ff6b6b'); this.pulse(this.timeText); } }
+    const call = alone && phase !== 'end' && !this.cfg().autoFill.on && !this.halted;
+    if (call !== this.callText.visible) { this.callText.setVisible(call); this.mascot.calling = call; }
     if (phase === 'end') { this.nextText.setText(`Nächste Runde in ${Math.ceil(left / 1000)}`); return; }
     this.mascot.setMood(phase === 'run' && left <= 10000 ? 'nervös' : 'ruhig');
     if (alone) this.side('Gegner gesucht', null); else if (this.leader) this.side('führt', this.leader);
@@ -203,9 +241,10 @@ globalThis.ArenaScene = class extends Phaser.Scene {
 
   // ---------- Geschenke ----------
   onAction(a) {
-    this.live(`${Conf.team(a.team).name} +${fmt(a.points)}  •  ${a.user}: ${fmt(a.count)}× ${a.gift}`);
+    const who = this.nick(a.user), key = this.giftKey(a); this.say(who, `${fmt(a.count)}× ${a.gift}`, { key });
+    this.live(`${Conf.team(a.team).name} +${fmt(a.points)}  •  ${who}: ${fmt(a.count)}× ${a.gift}`);
     if (document.hidden) return; // im Hintergrund zählt nur der Spielstand
-    this.mascot.react({ klein: 1, mittel: 2, gross: 3 }[a.tier]);
+    this.thank(`Danke, ${who}!`, key, 0.8); this.mascot.react({ klein: 1, mittel: 2, gross: 3 }[a.tier]);
     const f = this.fighters.get(a.team), power = Math.min(3, 1 + Math.log10(a.count)), g = this.take(this.flyers), cell = this.cells.get(a.team + Conf.T.indexOf(a.tier));
     // Getroffene sofort zeigen, denn sie können durch die Aktion schon ausscheiden
     a.hits.forEach(h => { this.showHit(h); const t = this.fighters.get(h.team); if (!t) return; if (a.action === 'eis') t.frozen = this.time.now + a.ms; else if (!h.blocked) this.knock(f, t, a.action === 'welle' ? 1200 : 600); });
@@ -258,7 +297,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     if (winner) {
       const d = Conf.team(winner); this.winBall.setTexture('ball-' + winner); this.winSign.setText(this.winLabel(wins));
       this.fit(this.winName.setText(`${d.name} gewinnt!`), 640); this.winInfo.setText(`${fmt(points)} Leben übrig`);
-      this.fit(this.winFan.setText(fan ? `Bester Helfer: ${fan.user} (+${fmt(fan.points)})` : ''), 540);
+      this.fit(this.winFan.setText(fan ? `Bester Helfer: ${this.nick(fan.user)} (+${fmt(fan.points)})` : ''), 540);
       this.live(`${d.name} gewinnt!`); this.side('Sieger', winner); this.mascot.react(4); if (!document.hidden) this.fx.confetti.explode(110, CX, 1130);
     } else { this.winSign.setText(''); this.winName.setText('Kein Sieger'); this.winInfo.setText('Niemand blieb übrig'); this.winFan.setText(''); this.side('Kein Sieger', null); }
     this.winner.setVisible(true).setScale(0.2); this.tweens.add({ targets: this.winner, scale: 1, duration: 420, ease: 'Back.out' });
@@ -268,7 +307,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   update(now, delta) {
     if (this.halted) return;
     const dt = Math.min(delta, 50) / 1000, list = [...this.fighters.values()];
-    this.mascot.update(now, delta); this.lamps.alpha = 0.7 + Math.sin(now / 300) * 0.3; this.crowd.y = Math.abs(Math.sin(now / 260)) * -5; if (this.winner.visible) this.winRays.rotation += dt * 0.4;
+    this.mascot.update(now, delta); if (this.callText.visible) this.callText.setScale(1 + Math.sin(now / 260) * 0.035); this.lamps.alpha = 0.7 + Math.sin(now / 300) * 0.3; this.crowd.y = Math.abs(Math.sin(now / 260)) * -5; if (this.winner.visible) this.winRays.rotation += dt * 0.4;
     if (!this.running) return;
     const guns = this.cfg().fight === 'blasen';
     for (const f of list) {

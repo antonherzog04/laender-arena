@@ -9,7 +9,7 @@
 
   // Zwei Fenster im selben Browser: #dashboard schickt Befehle, #spiel meldet den Spielstand.
   const TO_GAME = ['gift', 'chat', 'follow', 'likes', 'cmd:pause', 'cmd:end', 'cmd:restart', 'cmd:resetwins', 'config', 'hello'];
-  const TO_DASH = ['round:start', 'round:tick', 'round:end', 'round:pause', 'state', 'wins', 'enter', 'out', 'action', 'bonus', 'likes:state', 'join'];
+  const TO_DASH = ['round:start', 'round:tick', 'round:end', 'round:pause', 'state', 'wins', 'enter', 'out', 'action', 'bonus', 'likes:state', 'visit', 'join'];
   if (globalThis.BroadcastChannel && mode !== 'beides') {
     const ch = new BroadcastChannel('arena-live'), send = mode === 'spiel' ? TO_DASH : TO_GAME, take = mode === 'spiel' ? TO_GAME : TO_DASH;
     send.forEach(t => bus.on(t, d => ch.postMessage([t, d])));

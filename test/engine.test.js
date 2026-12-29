@@ -2,8 +2,8 @@
 const test = require('node:test'), eq = require('node:assert').strictEqual;
 require('../js/config.js'); require('../js/bus.js'); require('../js/engine.js');
 function setup(over = {}, rnd = () => 0.6) {
-  const cfg = Conf.clean({ ...Conf.DEFAULTS, roundSec: 180, ...over }), bus = new Bus(), log = [];
-  for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join']) bus.on(t, d => log.push([t, d]));
+  const cfg = Conf.clean({ ...Conf.DEFAULTS, roundSec: 180, comment: { on: false }, ...over }), bus = new Bus(), log = [];
+  for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join', 'visit']) bus.on(t, d => log.push([t, d]));
   const e = new Engine(bus, () => cfg, rnd); e.start();
   return { e, bus, cfg, all: t => log.filter(l => l[0] === t).map(l => l[1]), last: t => log.filter(l => l[0] === t).at(-1)?.[1], g: (gift, count = 1, user = 'a') => bus.emit('gift', { user, gift, count }), hp: id => e.fighters.get(id)?.hp };
 }
@@ -42,3 +42,10 @@ test('Alle 2000 Likes bekommen alle Länder Leben', () => {
   l(5900); eq(hp('DE'), 5); l(5999); l(6000); eq([hp('DE'), hp('TR')].join(), '15,15'); l(5990); l(6100); eq(hp('DE'), 15); l(10001); eq(hp('DE'), 35); l(50, 'b'); eq(hp('DE'), 35); l(2000, 'b'); eq(hp('DE'), 45);
   bus.emit('cmd:pause'); l(4000, 'b'); bus.emit('follow', { user: 'x', id: 9 }); eq(hp('DE'), 45); bus.emit('cmd:pause'); eq(hp('DE') + hp('TR'), 115);
 });
+test('Kommentar bringt ein Land in die Arena, auch als Flagge', () => {
+  const { e, bus, hp, all } = setup({ comment: { on: true, points: 3 }, autoFill: { on: false }, shark: { on: false } }), c = (user, text) => bus.emit('chat', { user, text });
+  e.tick(60000); eq(e.fighters.size, 0); c('a', 'Hallo'); eq(e.fighters.size, 0); c('a', 'Go Türkei!'); eq(hp('TR'), 3); eq(e.phase, 'wait'); c('b', 'los 🇩🇪🇩🇪'); eq(hp('DE'), 3); eq(e.phase, 'run');
+  c('b', 'Türkei'); eq(hp('TR'), 3); c('b', 'Polen'); eq(hp('PL'), undefined); e.tick(21000); c('b', 'Polen'); eq(hp('PL'), 3); eq(all('visit').length, 3);
+  bus.emit('cmd:pause'); c('z', 'Italien'); eq(hp('IT'), undefined); bus.emit('cmd:pause'); eq(hp('IT'), 3);
+});
+test('Chat im Bild ohne Links und Beleidigungen', () => { const c = Conf.clean({ chat: { block: 'Banane' } }); eq(Conf.chatText(c, 'schau  www.x.de/abc hier'), 'schau hier'); eq(Conf.chatText(c, 'du Hurensohn'), ''); eq(Conf.chatText(c, 'bananenbrot'), ''); eq(Conf.chatText(c, 'jaaaaaaaaa'), 'jaaa'); eq(Conf.chatText(c, 'Gewinnt Deutschland?'), 'Gewinnt Deutschland?'); eq(Conf.nick(c, 'Hitler88'), 'Zuschauer'); eq(Conf.nick(c, 'Mia'), 'Mia'); });

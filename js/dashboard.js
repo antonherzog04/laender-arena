@@ -40,6 +40,7 @@ globalThis.Dashboard = class {
       .on('likes:state', d => { this.total = d.total; })
       .on('out', d => d.by && this.log(`${name(d.team)} scheidet aus`))
       .on('wins', d => { const l = Object.entries(d.wins).sort((a, b) => b[1] - a[1]); $('wins').innerHTML = l.map(([t, n]) => `<li><img alt="" src="${Art.ballUrl(t)}"><span>${name(t)}</span><b>${n}</b></li>`).join('') || '<li class="empty">Noch keine Siege</li>'; })
+      .on('visit', d => this.log(`${d.user} bringt ${name(d.team)} in die Arena`))
       .on('join', d => this.log(`${d.user} ist im Team ${name(d.team).replace('Team ', '')}`))
       .on('round:tick', d => { const s = Math.ceil(d.left / 1000); $('status').textContent = `Runde ${d.round}, ${d.phase === 'run' ? 'noch' : d.phase === 'wait' ? 'wartet auf Gegner,' : 'nächste in'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; });
     setInterval(() => this.drawRank(), 500);
