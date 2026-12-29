@@ -203,7 +203,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   }
   // Neue Zuschauer mit Namen begrüßen, aber nur, wenn gerade keine andere Meldung läuft
   onWelcome({ user }) {
-    if (!this.cfg().welcome.on || !this.running || this.halted || document.hidden || this.time.now - (this.liveAt ?? 0) < 2500) return;
+    if (!this.cfg().welcome.on || !this.running || this.halted || document.hidden || this.time.now - (this.liveAt ?? 0) < 4000) return;
     this.live(`Hi ${this.nick(user)}! Aus welchem Land schaust du zu?`); this.mascot.react(1);
   }
   // Name des besten Helfers unter dem Kämpfer

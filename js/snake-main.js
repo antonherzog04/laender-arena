@@ -12,7 +12,7 @@
   awake(); document.addEventListener('visibilitychange', awake); addEventListener('pointerup', awake);
   function demo() {
     const pick = a => a[Math.floor(Math.random() * a.length)], names = ['mia.live', 'leon_07', 'Emre', 'sofiaaa', 'Kuba', 'Nele', 'Aylin', 'Giulia', 'Jonas', 'Zoe'];
-    setInterval(() => { if (document.hidden) return; const r = Math.random(), user = pick(names); if (r < 0.45) bus.emit('taps', [{ user, count: 45 }]); else if (r < 0.5) bus.emit('follow', { user, id: Math.random() }); else bus.emit('gift', { user, gift: r < 0.7 ? 'Rose' : r < 0.92 ? 'GG' : r < 0.95 ? 'Donut' : r < 0.99 ? 'Perfume' : pick(['Galaxy', 'Fireworks']), count: 1 }); }, 2600);
+    setInterval(() => { if (document.hidden) return; const r = Math.random(), user = pick(names); if (Math.random() < 0.5) bus.emit(pick(['welcome', 'chat']), { user: pick(names), text: pick(['Hallo!', 'Weiter so 😂', 'Wie lang ist die Schlange gerade?', 'Los, das ganze Feld!']) }); if (r < 0.45) bus.emit('taps', [{ user, count: 45 }]); else if (r < 0.5) bus.emit('follow', { user, id: Math.random() }); else bus.emit('gift', { user, gift: r < 0.7 ? 'Rose' : r < 0.92 ? 'GG' : r < 0.95 ? 'Donut' : r < 0.99 ? 'Perfume' : pick(['Galaxy', 'Fireworks']), count: 1 }); }, 2600);
   }
   globalThis.snake = { bus, engine, view, sound };
 }

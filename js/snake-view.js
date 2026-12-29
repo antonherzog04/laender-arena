@@ -4,11 +4,15 @@
   const mix = (a, b, t) => a + (b - a) * t, ease = t => 1 - (1 - t) ** 3;
   globalThis.SnakeView = class {
     constructor(bus, engine, canvas) {
-      this.e = engine; this.cfg = engine.cfg; this.cv = canvas; this.c = canvas.getContext('2d'); this.faces = new Map(); this.pics = new Map(); this.bits = []; this.floats = []; this.shake = 0; this.t = 0; this.dir = 0; this.say('Wie lang wird die Schlange?');
+      this.e = engine; this.cfg = engine.cfg; this.cv = canvas; this.c = canvas.getContext('2d'); this.faces = new Map(); this.pics = new Map(); this.bits = []; this.floats = []; this.log = []; this.shake = 0; this.t = 0; this.dir = 0; this.say('Wie lang wird die Schlange?');
       this.bg = this.board();
       bus.on('snake:item', d => { if (d.user) this.face(d); this.born ??= new Map(); this.born.set(d.cell, this.t); })
         .on('snake:gift', d => { (this.pops ??= {})[d.kind + d.tier] = this.t; this.say(`${this.nick(d.user)} schickt ${this.what(d.kind, d.total, d.tier)}`, d); this.thanks = { ...d, at: this.t }; })
         .on('snake:free', d => { this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${this.what('apfel', d.count)}`, d); })
+        .on('chat', d => { const text = Conf.chatText(this.cfg, d.text); if (text) this.note({ ...d, text }); })
+        .on('welcome', d => this.note({ ...d, kind: 'join', text: 'ist da' }))
+        .on('follow', d => this.note({ ...d, kind: 'follow', text: 'folgt jetzt' }))
+        .on('snake:gift', d => { const old = this.log.find(l => l.gift === d.gift && l.user === d.user && this.t - l.at < 12000); if (old) { old.n += d.count; old.at = this.t; old.text = `${fmt(old.n)}×`; old.rows = null; } else this.note({ user: d.user, pic: d.pic, kind: d.kind, gift: d.gift, n: d.count, text: `${fmt(d.count)}×` }); })
         .on('snake:wave', () => this.say('Neue Äpfel sind da!'))
         .on('snake:eat', d => { const [x, y] = this.at(d.cell); this.gulp = this.t; this.spray(x, y, d.value > 5 ? 26 : 8, ['#ff4d5e', '#ffd84a', '#8fe36b']); if (this.t - (this.bubble?.at ?? -1e9) > 5000 && Math.random() < 0.3) this.talk(['Lecker!', 'Mjam!', 'Mehr davon!'][Math.random() * 3 | 0]); })
         .on('snake:boom', d => this.onBoom(d)).on('snake:start', () => { this.fin = null; }).on('snake:end', d => { this.fin = d; this.finAt = this.t; if (d.winner === 'apfel') for (let i = 0; i < 90; i++) this.bit(Math.random() * 1080, Y0 - 60, (Math.random() - 0.5) * 200, 200 + Math.random() * 500, 2600, ['#ff4d5e', '#ffd84a', '#8fe36b', '#5bd6ff'][i % 4], 16); });
@@ -16,6 +20,24 @@
     nick(u) { return Conf.nick(this.cfg, u); }
     what(kind, n, tier) { return kind === 'bombe' ? (tier === 'gross' ? (n === 1 ? 'eine Riesenbombe' : `${fmt(n)} Riesenbomben`) : `${fmt(n)} ${n === 1 ? 'Bombe' : 'Bomben'}`) : `${fmt(n)} ${n === 1 ? 'Apfel' : 'Äpfel'}`; }
     say(text, who) { this.msg = { text, who: who?.user, at: this.t ?? 0 }; }
+    // Chat im Bild: höchstens 8 Einträge im Speicher, die neuesten stehen unten
+    note(l) { this.log.push({ ...l, user: this.e.name(l.user), at: this.t }); if (this.log.length > 8) this.log.shift(); }
+    chat(x, y, w, h) {
+      const c = this.c, font = '800 28px Nunito, Arial, sans-serif'; this.rr(c, x, y, w, h, 28, INK); let z = y + h - 12;
+      if (!this.log.length) return void this.text('Willkommen im Live!', x + w / 2, y + h / 2, 30, '#e6cdee', { font: 'Nunito, Arial, sans-serif' });
+      for (let i = this.log.length - 1; i >= 0; i--) {
+        const l = this.log[i], x0 = x + 60, max = w - 74; c.font = font; c.textAlign = 'left'; c.textBaseline = 'middle';
+        if (!l.rows) { // einmal umbrechen, höchstens zwei Zeilen
+          const cut = (s, m) => { if (c.measureText(s).width <= m) return s; const a = Array.from(s); while (a.length > 1 && c.measureText(a.join('') + '…').width > m) a.pop(); return a.join('').trimEnd() + '…'; };
+          l.head = cut(this.nick(l.user), l.kind ? max - 150 : 190); l.dx = c.measureText(l.head).width + 10; const words = l.text.split(' '); let a = ''; while (words.length && c.measureText(a + words[0]).width <= max - l.dx) a += words.shift() + ' '; l.rows = words.length ? [a.trim(), cut(words.join(' '), max)] : [a.trim()];
+        }
+        const high = l.rows.length === 2 ? 78 : 46; if (z - high < y + 6) break; z -= high; const age = Math.min(1, (this.t - l.at) / 200), bg = { apfel: '#5fa83c', bombe: '#8d1f4a', follow: '#b8366b' }[l.kind];
+        if (bg) this.rr(c, x + 7, z + 1, w - 14, high - 3, 20, bg); c.globalAlpha = 0.3 + 0.7 * age; c.drawImage(this.face(l), x + 13, z + 3, 38, 38);
+        c.font = font; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = l.kind === 'join' ? '#bfa3cc' : '#ffe14d'; c.fillText(l.head, x0, z + 23); c.fillStyle = l.kind === 'join' ? '#bfa3cc' : '#fff'; l.rows.forEach((r, k) => c.fillText(r, k ? x0 : x0 + l.dx, z + 23 + k * 32));
+        if (l.gift) { const def = Conf.findGift(this.cfg, l.gift), src = Conf.liveGift(l.gift)?.data ?? (def && Art.iconUrl(def.icon)), im = src && this.pic(src); if (im?.complete && im.naturalWidth) c.drawImage(im, x0 + l.dx + c.measureText(l.rows[0]).width + 8, z + 3, 38, 38); }
+        c.globalAlpha = 1;
+      }
+    }
     talk(text) { this.bubble = { text, at: this.t }; }
     at(c) { return [X0 + (c % this.cfg.w + 0.5) * S, Y0 + ((c / this.cfg.w | 0) + 0.5) * S]; }
 
@@ -107,11 +129,12 @@
       const by = Y0 + this.cfg.h * S + 74, age = Math.min(1, (this.t - this.msg.at) / 180), who = this.msg.who; c.save(); c.translate(540, by); c.scale(0.9 + 0.1 * ease(age), 0.9 + 0.1 * ease(age)); this.rr(c, -504, -40, 1008, 80, 40, INK);
       c.font = TEXT; const w = Math.min(860, c.measureText(this.msg.text).width); if (who) c.drawImage(this.face({ user: who }), -w / 2 - 46, -34, 68, 68); this.text(this.msg.text, who ? 34 : 0, 2, 34, '#fff', { max: 860, font: 'Nunito, Arial, sans-serif' }); c.restore();
       if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', 'Team Apfel oder Team Bombe?', `Äpfel gegen Bomben: ${fmt(e.wins.apfel)} zu ${fmt(e.wins.bombe)}`][this.no % 4]); }
-      // Bestenlisten rechts, links unten liegt bei TikTok der Chat
-      [['apfel', 'Helfer', '#3f7a26', 396], ['bombe', 'Saboteure', '#8d1f4a', 726]].forEach(([kind, title, bg, x]) => {
-        const y = by + 58, l = e.top5(kind); this.rr(c, x, y, 318, 296, 28, INK); this.rr(c, x + 5, y + 5, 308, 56, 24, bg); kind === 'bombe' ? this.bomb(x + 42, y + 33, 0.5, 'klein') : this.apple(x + 42, y + 35, 0.5, 'klein'); this.text(title, x + 72, y + 35, 34, '#fff', { align: 'left' });
-        l.forEach((u, i) => { const z = y + 86 + i * 46; c.drawImage(this.face(u), x + 14, z - 20, 40, 40); this.text(fmt(u.n), x + 304, z + 1, 30, '#ffe14d', { align: 'right', max: 90 }); this.text(this.nick(u.user), x + 62, z + 1, 28, '#fff', { align: 'left', max: 150, font: 'Nunito, Arial, sans-serif', cut: true }); });
-        if (!l.length) this.text('Noch niemand', x + 159, y + 170, 28, '#e6cdee', { max: 280, font: 'Nunito, Arial, sans-serif' });
+      this.chat(30, by + 58, 474, 330);
+      // Bestenlisten rechts daneben
+      [['apfel', 'Helfer', '#3f7a26', 516], ['bombe', 'Saboteure', '#8d1f4a', 786]].forEach(([kind, title, bg, x]) => {
+        const y = by + 58, l = e.top5(kind); this.rr(c, x, y, 260, 330, 28, INK); this.rr(c, x + 5, y + 5, 250, 56, 24, bg); kind === 'bombe' ? this.bomb(x + 42, y + 33, 0.5, 'klein') : this.apple(x + 42, y + 35, 0.5, 'klein'); this.text(title, x + 72, y + 35, 34, '#fff', { align: 'left', max: 176 });
+        l.forEach((u, i) => { const z = y + 90 + i * 51; c.drawImage(this.face(u), x + 14, z - 20, 40, 40); this.text(fmt(u.n), x + 247, z + 1, 28, '#ffe14d', { align: 'right', max: 70 }); this.text(this.nick(u.user), x + 60, z + 1, 26, '#fff', { align: 'left', max: 108, font: 'Nunito, Arial, sans-serif', cut: true }); });
+        if (!l.length) this.text('Noch niemand', x + 130, y + 190, 28, '#e6cdee', { max: 230, font: 'Nunito, Arial, sans-serif' });
       });
     }
     // Pfeiltasten: Die Taste der aktuellen Richtung leuchtet und federt bei jedem Schritt der Schlange
