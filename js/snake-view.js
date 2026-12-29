@@ -188,7 +188,7 @@
     }
     rules() {
       const c = this.c, chip = (x, label, n, look) => { this.rr(c, x, 370, 506, 58, 29, INK); this.rr(c, x + 5, 375, 496, 48, 24, '#b8366b'); this.text(label, x + 66, 400, 34, '#fff', { align: 'left', max: 260 }); this.text(`+${fmt(n)}`, x + 436, 400, 38, '#ffe14d', { align: 'right' }); this.apple(x + 466, 402, 0.56, look); };
-      chip(26, `${fmt(this.cfg.likesPerApple)} Likes`, 1, 'like'); chip(548, 'Follow', this.cfg.followApples, 'klein'); c.fillStyle = '#fff';
+      chip(26, `${fmt(this.cfg.likesPerApple)} Likes`, 1, 'like'); chip(548, 'Follow', this.cfg.followApples, 'like'); c.fillStyle = '#fff';
       c.save(); c.translate(64, 388); c.beginPath(); c.moveTo(0, 26); c.bezierCurveTo(-32, 6, -16, -16, 0, 0); c.bezierCurveTo(16, -16, 32, 6, 0, 26); c.fill(); c.restore(); c.beginPath(); c.arc(584, 390, 9, 0, 7); c.fill(); c.beginPath(); c.roundRect(568, 402, 32, 15, [12, 12, 3, 3]); c.fill();
     }
     // Pfeiltasten: Die Taste der aktuellen Richtung leuchtet und federt bei jedem Schritt der Schlange

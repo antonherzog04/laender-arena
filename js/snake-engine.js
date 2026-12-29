@@ -140,7 +140,7 @@ globalThis.SnakeEngine = class {
   }
   follow({ user, id, pic }) {
     user = this.name(user); const key = String(id ?? user); if (this.followed.has(key)) return; this.followed.add(key); if (this.followed.size > 20000) this.followed.delete(this.followed.values().next().value);
-    this.add('apfel', 'klein', this.cfg.followApples, user, pic); this.bus.emit('snake:free', { kind: 'follow', user, pic, count: this.cfg.followApples });
+    this.add('apfel', 'klein', this.cfg.followApples, user, pic, 1, { like: true }); this.bus.emit('snake:free', { kind: 'follow', user, pic, count: this.cfg.followApples });
   }
 };
 globalThis.SNAKE = {
