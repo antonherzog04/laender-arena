@@ -1,5 +1,7 @@
 # Lottis Länder-Arena
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/antonherzog04/laender-arena)
+
 Hochkant-Spiel (9:16, 1080 × 1920) für TikTok LIVE mit Phaser 3. Ohne Server eine Demo mit simulierten Geschenken, mit Server zählen echte TikTok-Geschenke.
 
 ## Starten
@@ -82,6 +84,6 @@ Test in der Browser-Konsole: `arena.bus.emit('gift', { user: 'Mia', gift: 'Rose'
 - Bilder, Namen und Preise kommen aus der Geschenkliste des Lives. Nicht zugeordnete Geschenke zählen nach ihrem Preis: 10 Coins sind 1 Leben, mindestens der Wert ihrer Stufe.
 - Mit Verbindung ist die Simulation immer aus.
 
-**Render (kostenloser Tarif):** Repository verbinden, `render.yaml` wird erkannt, `TIKTOK_USER` eintragen. `EULER_API_KEY` ist freiwillig.
+**Render (kostenloser Tarif):** Repository verbinden, `render.yaml` wird erkannt, `TIKTOK_USER` eintragen. `EULER_API_KEY` ist freiwillig und lässt sich später unter Environment ergänzen.
 
 Die Bibliothek `tiktok-live-connector` ist inoffiziell und steht unter AGPL-3.0: Wer den Server öffentlich betreibt, muss den Nutzern den Quellcode anbieten, zum Beispiel über ein öffentliches Repository.

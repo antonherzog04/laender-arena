@@ -12,5 +12,3 @@ services:
         value: "22"
       - key: TIKTOK_USER # dein TikTok-Name ohne @
         sync: false
-      - key: EULER_API_KEY # freiwillig, hebt die Grenzen des Signaturdienstes an
-        sync: false
