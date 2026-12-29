@@ -63,6 +63,8 @@ Aufnahmen: United States Navy Band, https://archive.org/details/us-navy-band-nat
 | `captain` | `{ team, user, old }`, neuer bester Helfer eines Landes |
 | `wish` | `{ team, old }`, Wunschland ersetzt ein Land in der Tabelle |
 | `finale` | `{ factor }`, Endspurt beginnt, Geschenke zählen doppelt |
+| `taps` | `[{ user, count }]`, neue Likes je Zuschauer (Eingang) |
+| `welcome` | `{ user }`, neuer Zuschauer (Eingang) |
 | `likes:state` | `{ total, now, every }` |
 | `blow` | `{ a, b, hits }` |
 | `action` | `{ user, gift, icon, tier, action, count, team, points, hits, ms }` |

@@ -46,7 +46,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
       .on('visit', d => this.live(`${this.nick(d.user)} bringt ${Conf.team(d.team).name} in die Arena!`)).on('config', () => { this.drawTable(); this.drawBonus(); this.placeChat(); })
       .on('wish', d => { this.drawTable(); this.live(`Neu dabei: ${Conf.team(d.team).name}!`); })
       .on('wished', d => { const n = Conf.team(d.team).name, rest = d.need - d.count; this.live(rest > 0 ? `${n} gewünscht! Noch ${rest}× schreiben, dann ist es dabei` : `${n} kommt in der nächsten Runde dazu!`); })
-      .on('captain', d => this.onCaptain(d)).on('finale', d => this.onFinale(d)).on('likes:state', d => this.drawBonus(d)).on('bonus', d => this.onBonus(d));
+      .on('welcome', d => this.onWelcome(d)).on('captain', d => this.onCaptain(d)).on('finale', d => this.onFinale(d)).on('likes:state', d => this.drawBonus(d)).on('bonus', d => this.onBonus(d));
     this.bus.emit('scene:ready');
   }
   pool(n, make) { return Array.from({ length: n }, () => make().setVisible(false)); }
@@ -106,18 +106,18 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     this.likeBox.clear(); this.followBox.clear(); [this.likeText, this.likeHeart].forEach(o => o.setVisible(l.on)); this.followText.setVisible(c.follow.on);
     if (l.on) {
       this.likeBox.fillStyle(0x17324d).fillRoundedRect(20, 496, 368, 60, 30); const w = 356 * now / l.every; if (w > 48) this.likeBox.fillStyle(0xe8447a).fillRoundedRect(26, 502, w, 48, 24);
-      this.fit(this.likeText.setText(`${fmt(now)} / ${fmt(l.every)}`), 270);
+      this.fit(this.likeText.setText(`Noch ${fmt(l.every - now)} bis +${fmt(l.points)}`), 270);
     }
     if (c.follow.on) { this.followBox.fillStyle(0x17324d).fillRoundedRect(716, 496, 344, 60, 30); this.fit(this.followText.setText(`Folgen: +${fmt(c.follow.points)} Leben`), 310); }
   }
-  onBonus({ kind, teams, points, user, total }) {
-    if (user) { user = this.nick(user); this.say(user, 'folgt dir jetzt!', { key: 'heart', scale: 0.42 }); }
-    const land = Conf.team(teams[0]).name;
-    this.live(kind === 'follow' ? `${user} folgt jetzt!  •  ${land} +${fmt(points)}` : `${fmt(total)} Likes!  •  Alle Länder +${fmt(points)}`);
+  onBonus({ kind, teams, points, user, total, taps }) {
+    const land = Conf.team(teams[0]).name, own = kind === 'taps';
+    if (user) { user = this.nick(user); this.say(user, own ? `${fmt(taps)} Likes: ${land} +${fmt(points)}` : 'folgt dir jetzt!', { key: 'heart', scale: 0.42 }); }
+    this.live(own ? `${user}: ${fmt(taps)} Likes  •  ${land} +${fmt(points)}` : kind === 'follow' ? `${user} folgt jetzt!  •  ${land} +${fmt(points)}` : `${fmt(total)} Likes!  •  Alle Länder +${fmt(points)}`);
     if (document.hidden) return;
     if (kind === 'follow') this.thank(`Danke, ${user}!`, 'heart', 0.8);
-    this.mascot.react(kind === 'follow' ? 2 : 3); if (kind === 'likes') { this.shout(`${fmt(total)} Likes!`); this.pulse(this.likeHeart, 0.5); }
-    for (const id of teams) { const f = this.fighters.get(id); if (!f) continue; f.safe = Math.max(f.safe, this.time.now + 1100); this.grow(f, 1.25, 250); this.fx.heart.explode(kind === 'follow' ? 8 : 12, f.x, f.y - 40); this.float(f.x, f.y - 120, '+' + fmt(points), '#ff9ec4', 1.1); }
+    this.mascot.react(own ? 1 : kind === 'follow' ? 2 : 3); if (kind === 'likes') { this.shout(`${fmt(total)} Likes!`); this.pulse(this.likeHeart, 0.5); }
+    for (const id of teams) { const f = this.fighters.get(id); if (!f) continue; f.safe = Math.max(f.safe, this.time.now + 1100); this.grow(f, 1.25, 250); this.fx.heart.explode(kind === 'likes' ? 12 : 8, f.x, f.y - 40); this.float(f.x, f.y - 120, '+' + fmt(points), '#ff9ec4', 1.1); }
   }
   // Oben die Länder, darunter je Stufe das Geschenk, das den Kämpfer stärkt.
   drawTable() {
@@ -128,6 +128,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
       const y = 732 + i * 82; g.fillStyle([0x1f6f9c, 0xb8477a, 0x5a3fb8][i]).fillRoundedRect(6, y, 1068, 76, 20);
       this.table.add(this.fit(this.add.text(60, y + 38, '+' + fmt(c.tiers[t].points * (this.finale ?? 1)), { ...HEAD, fontSize: 40, color: '#ffe14d' }).setOrigin(0.5), 94));
     });
+    this.table.add(this.fit(this.add.text(60, 690, 'Leben', { ...HEAD, fontSize: 34 }).setOrigin(0.5), 94));
     const best = Math.max(0, ...cols.map(col => this.wins?.[col.team] ?? 0));
     cols.forEach((col, k) => {
       const x = x0 + (k + 0.5) * w, z = Math.min(1, w / 116), n = this.wins?.[col.team] ?? 0; this.table.add(this.add.image(x, 688, 'flag-' + col.team).setScale(z));
@@ -161,16 +162,31 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     const next = away[this.hintNo % Math.max(1, away.length)], last = list.length > 1 ? list[1 + this.hintNo % (list.length - 1)] : null;
     const say = [
       () => { const g = last && gift(last.id, lead.hp - last.hp + 1); if (!g) return false; this.live(`${fmt(g.n)}× schicken und ${name(last.id)} führt!`, g.key); return true; },
-      () => { const f = lead && this.fighters.get(lead.id), who = f?.captain; if (!who) return false; this.live(`${this.nick(who)} führt ${name(lead.id)} an. Wer übernimmt?`); return true; },
-      () => { const g = next && gift(next, 1); if (!g) return false; this.live(lead ? `1× schicken und ${name(next)} greift ${name(lead.id)} an!` : `1× schicken und ${name(next)} betritt die Arena!`, g.key); return true; },
+      () => { const f = lead && this.fighters.get(lead.id), who = f?.captain; if (!who) return false; this.live(`${this.nick(who)} führt ${Conf.den(lead.id)} an. Wer übernimmt?`); return true; },
+      () => { const g = next && gift(next, 1); if (!g) return false; this.live(lead ? `1× schicken und ${name(next)} greift ${Conf.den(lead.id)} an!` : `1× schicken und ${name(next)} betritt die Arena!`, g.key); return true; },
+      () => c.taps.on && (this.live(`${fmt(c.taps.every)} Likes von dir = +${fmt(c.taps.points)} Leben für dein Land!`, 'heart'), true),
+      () => { const g = lead && gift(lead.id, 1); if (!g || list.length < 2) return false; this.live(`1× schicken und ${name(lead.id)} bleibt vorn!`, g.key); return true; },
+      () => c.likes.on && (this.live(`Noch ${fmt(c.likes.every - Math.min(c.likes.every, this.likeState?.now ?? 0))} Likes, dann bekommen alle +${fmt(c.likes.points)} Leben!`, 'heart'), true),
+      () => c.follow.on && (this.live(`Folgen = +${fmt(c.follow.points)} Leben für dein Land!`), true),
       () => { this.live('Wer am meisten schenkt, dessen Name steht am Land!'); return true; },
     ];
     for (let i = 0; i < say.length; i++) if (say[(this.hintNo + i) % say.length]()) return;
   }
+  // Neue Zuschauer mit Namen begrüßen, aber nur, wenn gerade keine andere Meldung läuft
+  onWelcome({ user }) {
+    if (!this.cfg().welcome.on || !this.running || this.halted || document.hidden || this.time.now - (this.liveAt ?? 0) < 2500) return;
+    const lead = this.ranks?.[0]?.id; this.live(this.chatOk || !lead ? `Hi ${this.nick(user)}! Schreib dein Land in den Chat!` : `Hi ${this.nick(user)}! Bist du für ${Conf.den(lead)} oder dagegen?`); this.mascot.react(1);
+  }
+  // Steht ein Land kurz vor dem Aus, ruft das Band zur Rettung auf
+  rescue() {
+    const now = this.time.now, f = this.ranks?.length > 1 && this.ranks.findLast(r => r.hp <= 3 && r.max >= 5); if (!f || now - (this.rescueAt ?? -1e9) < 9000 || now - (this.liveAt ?? 0) < 1800) return;
+    const c = this.cfg(), g = c.columns.find(k => k.team === f.id)?.gifts[0]; if (!g?.name) return; this.rescueAt = now;
+    this.live(`Rette ${Conf.den(f.id)}! 1× schicken = +${fmt(c.tiers.klein.points * (this.finale ?? 1))} Leben`, this.giftKey({ icon: g.icon, img: Conf.picture(g) })); this.pulse(this.liveText, this.liveText.scale);
+  }
   // Name des besten Helfers unter dem Kämpfer
   onCaptain({ team, user, old }) {
     const f = this.fighters.get(team); if (!f) return; f.captain = user; this.cut(f.cap, '★ ' + this.nick(user), 250);
-    if (document.hidden) return; this.pulse(f.cap); if (old) this.shout(`${this.nick(user)} übernimmt ${Conf.team(team).name}!`);
+    if (document.hidden) return; this.pulse(f.cap); if (old) this.shout(`${this.nick(user)} übernimmt ${Conf.den(team)}!`);
   }
   onFinale({ factor }) { this.finale = factor; this.drawTable(); this.roundText.setText(`Geschenke ×${factor}`).setColor('#ffe14d'); this.fit(this.roundText, 270); this.timeText.setColor('#ffe14d'); this.shout(`Endspurt! Geschenke ×${factor}`); }
   side(text, team) { const k = text + team; if (k === this.sideKey) return; this.sideKey = k; this.sideBall.setVisible(!!team); if (team) this.sideBall.setTexture('ball-' + team); this.fit(this.sideText.setText(text), team ? 210 : 270).setX(team ? 936 : 906); }
@@ -201,8 +217,9 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     if (t !== this.shown) { this.shown = t; this.timeText.setText(t); if (phase === 'run' && left <= 10000 && left > 0) { this.timeText.setColor('#ff6b6b'); this.pulse(this.timeText); } }
     const call = alone && phase !== 'end' && !this.cfg().autoFill.on && !this.halted;
     const solo = this.ranks?.[0]?.id, ck = chatOpen + (solo ?? '');
-    if (call && ck !== this.callKey) { this.callKey = ck; const [a, b] = this.callText.list; this.fit(a.setText(solo ? `Wer stoppt ${Conf.team(solo).name}?` : 'Welches Land gewinnt?'), 560); this.fit(b.setText(chatOpen ? 'Schreib dein Land!' : 'Schick ein Geschenk!'), 560); }
-    if (phase !== 'end' && !this.halted && this.time.now - (this.liveAt ?? 0) > 6000) this.hint();
+    if (call && ck !== this.callKey) { this.callKey = ck; const [a, b] = this.callText.list; this.fit(a.setText(solo ? `Wer stoppt ${Conf.den(solo)}?` : 'Welches Land gewinnt?'), 560); this.fit(b.setText(chatOpen ? 'Schreib dein Land!' : 'Schick ein Geschenk!'), 560); }
+    if (phase !== 'end' && !this.halted && this.time.now - (this.liveAt ?? 0) > 5000) this.hint();
+    this.chatOk = chatOpen; if (phase === 'run' && !this.halted) this.rescue();
     if (call !== this.callText.visible) { this.callText.setVisible(call); this.mascot.calling = call; }
     if (phase === 'end') { this.nextText.setText(`Nächste Runde in ${Math.ceil(left / 1000)}`); return; }
     this.mascot.setMood(phase === 'run' && left <= 10000 ? 'nervös' : 'ruhig');
@@ -322,13 +339,14 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     const disc = this.add.graphics().fillStyle(0x16365f, 0.95).fillCircle(0, 0, 379); this.winParts = [this.winRays, this.winBall, this.winEyes, this.winCrown];
     this.winner = this.add.container(CX, CY, [disc, ...this.winParts, this.winSign, this.winName, this.winInfo, this.winFan, this.nextText]).setDepth(10).setVisible(false);
   }
-  onEnd({ winner, points, wins, fan }) {
+  onEnd({ round, winner, points, wins, fan, top = [] }) {
+    if (this.finale) { this.finale = null; this.drawTable(); this.roundText.setScale(1).setColor('#ffffff').setText(`Runde ${round}`); }
     this.running = false; this.banners = []; this.ribbon.setVisible(false); this.tweens.killTweensOf(this.ribbon); this.timeText.setColor('#ffffff'); this.leader = null;
     this.winParts.forEach(o => o.setVisible(!!winner)); this.mascot.setMood('ruhig');
     if (winner) {
       const d = Conf.team(winner); this.winBall.setTexture('ball-' + winner); this.winSign.setText(this.winLabel(wins));
       this.fit(this.winName.setText(`${d.name} gewinnt!`), 640); this.winInfo.setText(`${fmt(points)} Leben übrig`);
-      this.fit(this.winFan.setText(fan ? `Bester Helfer: ${this.nick(fan.user)} (+${fmt(fan.points)})` : ''), 540);
+      this.fit(this.winFan.setText(top.length > 1 ? top.map((t, i) => `${'🥇🥈🥉'.match(/./gu)[i]} ${this.nick(t.user).slice(0, 12)} +${fmt(t.points)}`).join('   ') : fan ? `Bester Helfer: ${this.nick(fan.user)} (+${fmt(fan.points)})` : ''), 600);
       this.live(`${d.name} gewinnt!`); this.side('Sieger', winner); this.mascot.react(4); if (!document.hidden) this.fx.confetti.explode(110, CX, 1130);
     } else { this.winSign.setText(''); this.winName.setText('Kein Sieger'); this.winInfo.setText('Niemand blieb übrig'); this.winFan.setText(''); this.side('Kein Sieger', null); }
     this.winner.setVisible(true).setScale(0.2); this.tweens.add({ targets: this.winner, scale: 1, duration: 420, ease: 'Back.out' });

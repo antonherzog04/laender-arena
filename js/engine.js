@@ -1,14 +1,14 @@
 // Spielregeln, ohne Grafik.
-// Eingang: gift, chat, follow, likes, fight, cmd:*. Ausgang: round:*, state, enter, action, bonus, likes:state, visit, captain, finale, wish, wished, blow, out, join.
+// Eingang: gift, chat, follow, likes, taps, fight, cmd:*. Ausgang: round:*, state, enter, action, bonus, likes:state, visit, captain, finale, wish, wished, blow, out, join.
 globalThis.Engine = class {
   constructor(bus, getConfig, random = Math.random, wins = {}) {
     this.wins = { ...wins }; // Siege je Land, bleiben über alle Runden erhalten
     this.bus = bus; this.cfg = getConfig; this.rnd = random;
     this.phase = 'idle'; this.paused = false; this.round = 0; this.clock = 0; this.left = 0; this.alone = 0;
     this.fighters = new Map(); this.users = new Map(); this.pending = []; this.champion = null; this.lastWinner = null;
-    this.followed = new Set(); this.visits = new Map(); this.wishes = new Map(); this.busy = new Set(); this.likeBase = null; this.likeRoom = null;
+    this.followed = new Set(); this.visits = new Map(); this.wishes = new Map(); this.busy = new Set(); this.tapped = new Map(); this.likeBase = null; this.likeRoom = null;
     bus.on('cmd:resetwins', () => { this.wins = {}; bus.emit('wins', { wins: {} }); this.state(); });
-    bus.on('gift', g => this.gift(g)).on('chat', c => this.chat(c)).on('fight', f => this.fight(f)).on('follow', f => this.follow(f)).on('likes', l => this.likes(l))
+    bus.on('gift', g => this.gift(g)).on('chat', c => this.chat(c)).on('fight', f => this.fight(f)).on('follow', f => this.follow(f)).on('likes', l => this.likes(l)).on('taps', l => l.forEach(t => this.taps(t)))
       .on('cmd:restart', () => { this.champion = null; this.start(); }).on('cmd:end', () => ['wait', 'run'].includes(this.phase) && this.end())
       .on('cmd:pause', () => this.setPaused(!this.paused));
   }
@@ -19,7 +19,7 @@ globalThis.Engine = class {
   // Neue Runde: Der Champion bleibt mit 1 Leben. Der Countdown startet mit dem ersten Land, auch ohne Gegner.
   start() {
     this.round++; this.phase = 'wait'; this.left = this.cfg().roundSec * 1000; this.alone = 0;
-    this.grant(); this.fighters.clear(); this.fans = new Map(); this.busy = new Set(); this.finale = false;
+    this.grant(); this.fighters.clear(); this.fans = new Map(); this.busy = new Set(); this.tapped = new Map(); this.finale = false;
     this.caps = new Map(this.champion?.user ? [[this.champion.id, { user: this.champion.user, points: 0 }]] : []); // wer je Land am meisten geschenkt hat
     this.bus.emit('round:start', { round: this.round, champion: this.champion });
     if (this.champion) this.enter(this.champion.id, 1);
@@ -103,9 +103,11 @@ globalThis.Engine = class {
       this.wins[best.id] = (this.wins[best.id] ?? 0) + 1; this.bus.emit('wins', { wins: { ...this.wins } });
       for (const [k, points] of this.fans) { const [team, user] = JSON.parse(k); if (team === best.id && (!fan || points > fan.points)) fan = { user, points }; }
     } else this.champion = null;
+    const sums = new Map(); for (const [k, points] of this.fans) { const u = JSON.parse(k)[1]; sums.set(u, (sums.get(u) ?? 0) + points); }
+    const top = [...sums].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([user, points]) => ({ user, points }));
     if (best && fan) this.champion.user = fan.user; else if (best) this.champion.user = this.caps.get(best.id)?.user;
     this.phase = 'end'; this.left = this.cfg().breakSec * 1000;
-    this.bus.emit('round:end', { round: this.round, winner: best?.id ?? null, points: best?.hp ?? 0, wins: best ? this.wins[best.id] : 0, fan });
+    this.bus.emit('round:end', { round: this.round, winner: best?.id ?? null, points: best?.hp ?? 0, wins: best ? this.wins[best.id] : 0, fan, top });
   }
   state() { this.bus.emit('state', { fighters: [...this.ranking(), ...[this.fighters.get(Conf.SHARK.id)].filter(Boolean)].map(({ id, hp, max }) => ({ id, hp, max, wins: this.wins[id] ?? 0 })) }); }
 
@@ -131,6 +133,15 @@ globalThis.Engine = class {
       if (!this.countries().length) { const ids = this.cfg().columns.map(k => k.team); this.enter(ids[Math.floor(this.rnd() * ids.length)], 0); }
       this.bonus('likes', this.countries().map(f => f.id), this.cfg().likes.points * Math.min(steps, 10), { total: total - (total % c.every) });
     });
+  }
+  // Eigene Likes stärken das eigene Land, ohne bekanntes Land das schwächste in der Arena.
+  taps({ user, count }) {
+    const c = this.cfg().taps; if (!c.on || !this.active || !(count > 0)) return;
+    user = this.cleanUser(user); const t = this.tapped.get(user) ?? { sum: 0, got: 0 }; if (!this.tapped.has(user) && this.tapped.size >= 5000) return;
+    t.sum += Math.min(count, 1000); this.tapped.set(user, t);
+    const due = Math.min(c.max, Math.floor(t.sum / c.every)) - t.got; if (due <= 0) return;
+    const fav = this.users.get(user), known = this.cfg().columns.some(k => k.team === fav), team = known ? (this.fighters.has(fav) || this.chatOpen ? fav : null) : this.ranking().at(-1)?.id;
+    if (!team) return; t.got += due; this.bonus('taps', [team], c.points * due, { user, taps: c.every * due });
   }
   whenActive(fn) { if (this.active) fn(); else if (this.pending.length < 2000) this.pending.push(fn); }
   bonus(kind, teams, points, extra) {

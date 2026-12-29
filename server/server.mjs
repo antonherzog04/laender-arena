@@ -82,6 +82,11 @@ async function session() {
     const total = Number(d.total) || 0, room = String(c.roomId); if (!total || (likes?.room === room && total <= likes.total)) return;
     likes = { total, room }; if (sent) return; sent = setTimeout(() => { sent = 0; all('likes', likes); }, 500);
   });
+  const taps = new Map(); let flush = 0; c.on(WebcastEvent.LIKE, d => { // Likes je Zuschauer, gesammelt einmal pro Sekunde
+    const n = Number(d.count) || 0, u = userName(d.user); if (!n || !d.user?.id || (taps.size >= 300 && !taps.has(u))) return;
+    taps.set(u, (taps.get(u) ?? 0) + n); flush ||= setTimeout(() => { flush = 0; all('taps', [...taps].map(([user, count]) => ({ user, count }))); taps.clear(); }, 1000);
+  });
+  let greeted = 0; c.on(WebcastEvent.MEMBER, d => { if (!d.user?.id || !d.user.nickname || Date.now() - greeted < 4000) return; greeted = Date.now(); all('welcome', { user: userName(d.user) }); });
   c.on(WebcastEvent.GIFT, d => {
     const count = counter.count(d); if (!count) return;
     const known = gifts.find(g => g.id === String(d.giftId)), g = { seq: ++seq, user: userName(d.user), gift: known?.name ?? d.gift?.name ?? '', coins: known?.coins ?? (Number(d.gift?.diamondCount) || 0), count };

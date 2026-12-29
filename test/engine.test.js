@@ -5,7 +5,7 @@ require('../js/config.js'); require('../js/bus.js'); require('../js/engine.js');
 const COLS = () => ['DE', 'AT', 'CH', 'TR', 'IT', 'FR', 'PL', 'ES'].map((team, i) => ({ team, gifts: Conf.SETS[i] }));
 function setup(over = {}, rnd = () => 0.6) {
   const cfg = Conf.clean({ ...Conf.DEFAULTS, columns: COLS(), roundSec: 180, comment: { on: false }, finale: { on: false }, ...over }), bus = new Bus(), log = [];
-  for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join', 'visit', 'captain', 'finale', 'wish', 'wished']) bus.on(t, d => log.push([t, d]));
+  for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join', 'visit', 'captain', 'finale', 'wish', 'wished', 'bonus']) bus.on(t, d => log.push([t, d]));
   const e = new Engine(bus, () => cfg, rnd); e.start();
   return { e, bus, cfg, all: t => log.filter(l => l[0] === t).map(l => l[1]), last: t => log.filter(l => l[0] === t).at(-1)?.[1], g: (gift, count = 1, user = 'a') => bus.emit('gift', { user, gift, count }), hp: id => e.fighters.get(id)?.hp };
 }
@@ -84,4 +84,10 @@ test('Fehlende Geschenke werden durch echte mit ähnlichem Preis ersetzt', () =>
 test('Die ersten fünf Länder ersetzt das Wunschland nie', () => {
   const { e, bus, g, cfg, all } = setup({ autoFill: { on: false }, shark: { on: false }, wish: { on: true, users: 1 } });
   ['Starfish', 'Thumbs Up', 'Basketball'].forEach(n => g(n)); bus.emit('chat', { user: 'a', text: 'Mexiko' }); e.tick(180000); e.tick(8000); eq(all('wish').length, 0); eq(cfg.columns[0].team, 'DE');
+});
+test('Eigene Likes stärken das eigene Land, begrenzt pro Runde', () => {
+  const { e, bus, g, hp, all, last } = setup({ autoFill: { on: false }, shark: { on: false } }), t = (user, count) => bus.emit('taps', [{ user, count }]);
+  t('a', 500); eq(e.fighters.size, 0); g('Rose', 10, 'x'); g('GG', 5, 'y'); t('a', 100); eq(hp('TR'), 8); bus.emit('chat', { user: 'b', text: 'Deutschland' }); t('b', 199); eq(hp('DE'), 10); t('b', 1); eq(hp('DE'), 11); eq(last('bonus').taps, 200);
+  for (let i = 0; i < 20; i++) t('b', 900); eq(hp('DE'), 15); bus.emit('chat', { user: 'c', text: 'Polen' }); t('c', 400); eq(hp('PL'), undefined);
+  e.tick(180000); eq(last('round:end').top.map(x => x.user + x.points).join(), 'x10,y5'); t('b', 900); eq(all('bonus').length, 3);
 });

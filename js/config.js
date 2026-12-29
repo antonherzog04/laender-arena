@@ -98,10 +98,12 @@
     chat: { on: true, block: '' }, // Chat im Bild, gesperrte Wörter mit Komma
     follow: { on: true, points: 5 }, // Leben für das Land des neuen Followers
     likes: { on: true, every: 2000, points: 10 }, // alle 2.000 Likes: Leben für alle in der Arena
+    taps: { on: true, every: 200, points: 1, max: 5 }, // eigene Likes: je 200 ein Leben fürs eigene Land, höchstens 5-mal pro Runde
+    welcome: { on: true }, // neue Zuschauer mit Namen begrüßen
     music: { on: true, volume: 80, minSec: 0 },
     sim: { on: true, tempo: 2 },
   };
-  const ANTHEMS = TEAMS.filter(t => t.id.length === 2 && t.id !== 'SY').map(t => t.id); // music/<id>.mp3, Teamfarben haben keine Hymne
+  const ANTHEMS = TEAMS.filter(t => t.id.length === 2).map(t => t.id); // music/<id>.mp3, Teamfarben haben keine Hymne
 
   const KEY = 'arena-live-config-v2', T = Object.keys(TIERS);
   const int = (v, lo, hi, d) => { v = v === '' || v == null ? NaN : Math.round(Number(v)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -131,6 +133,8 @@
       chat: { on: c.chat?.on !== false, block: String(c.chat?.block ?? '').slice(0, 1000) },
       follow: { on: c.follow?.on !== false, points: int(c.follow?.points, 1, 100000, d.follow.points) },
       likes: { on: c.likes?.on !== false, every: int(c.likes?.every, 10, 1000000, d.likes.every), points: int(c.likes?.points, 1, 100000, d.likes.points) },
+      taps: { on: c.taps?.on !== false, every: int(c.taps?.every, 10, 100000, d.taps.every), points: int(c.taps?.points, 1, 1000, d.taps.points), max: int(c.taps?.max, 1, 1000, d.taps.max) },
+      welcome: { on: c.welcome?.on !== false },
       music: { on: c.music?.on !== false, volume: int(c.music?.volume, 0, 100, d.music.volume), minSec: int(c.music?.minSec, 0, 300, d.music.minSec) },
       sim: { on: c.sim?.on !== false, tempo: int(c.sim?.tempo, 1, 3, 2) },
     };
@@ -179,6 +183,9 @@
   const nick = (c, u) => (isBad(c, u) ? 'Zuschauer' : u);
   const chatText = (c, s) => { s = String(s ?? '').replace(/(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|de|net|org|gg|me|ly|io|ru|link|shop)\b\S*/gi, '').replace(/\s+/g, ' ').replace(/(.)\1{4,}/gu, '$1$1$1').trim().slice(0, 120); return isBad(c, s) ? '' : s; };
 
+  // Name im Satz: „Wer stoppt die Türkei?“
+  const ART = { TR: 'die ', UA: 'die ', CH: 'die ', US: 'die ', PH: 'die ', LB: 'den ' };
+  const den = id => (ART[id] ?? '') + TEAMS.find(t => t.id === id).name;
   const SHARK = { id: 'HAI', name: 'Hai' };
-  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, repair, liveGift, picture, nick, chatText, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
+  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, repair, liveGift, picture, nick, chatText, den, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
 })();

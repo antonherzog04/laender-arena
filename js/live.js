@@ -19,7 +19,7 @@ globalThis.Live = class {
     if (type === 'status') this.bus.emit('live:status', d);
     if (type === 'gifts') { Conf.setLive(d); Conf.repair(this.cfg()); this.pictures(); this.bus.emit('live:gifts', {}); }
     if (type === 'gift' || type === 'follow') { if (d.seq <= this.seq) return; this.seq = d.seq; if (d.gift) this.picture(d.gift); }
-    if (this.playing && ['gift', 'chat', 'follow', 'likes'].includes(type)) this.bus.emit(type, d);
+    if (this.playing && ['gift', 'chat', 'follow', 'likes', 'taps', 'welcome'].includes(type)) this.bus.emit(type, d);
   }
   // Echte Geschenkbilder von TikTok laden, zuerst die aus der Tabelle
   pictures() { for (const col of this.cfg().columns) for (const g of col.gifts) for (const n of Conf.names(g.name)) this.picture(n); }
