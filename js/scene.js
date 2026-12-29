@@ -37,7 +37,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     this.shots = this.pool(20, () => this.add.image(0, 0, 'bubble').setDepth(7));
     this.floats = this.pool(18, () => this.add.text(0, 0, '', { ...HEAD, fontSize: 60, stroke: Art.INK, strokeThickness: 12 }).setOrigin(0.5).setDepth(9));
 
-    this.bus.on('round:start', d => this.onStart(d)).on('round:go', () => this.shout('Kampf!')).on('round:tick', d => this.onTick(d)).on('round:end', d => this.onEnd(d))
+    this.bus.on('round:start', d => this.onStart(d)).on('round:go', () => this.shout('Los!')).on('round:tick', d => this.onTick(d)).on('round:end', d => this.onEnd(d))
       .on('round:pause', d => this.onPause(d)).on('enter', d => this.onEnter(d)).on('state', d => this.onState(d)).on('blow', d => this.onBlow(d))
       .on('action', d => this.onAction(d)).on('out', d => this.onOut(d))
       .on('live:gifts', () => this.drawTable()).on('wins', d => { this.wins = d.wins; this.drawTable(); })

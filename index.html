@@ -33,14 +33,12 @@
       <label>Siegerehrung (Sek.) <input id="breakSec" data-num="breakSec" type="number" min="3" max="120"></label>
       <label>Kampfart <select id="fight" data-num="fight"><option value="blasen">Blasenpistolen</option><option value="nah">Nahkampf</option></select></label>
     </div>
-    <p class="hint">Die Rundenzeit gilt ab der nächsten Runde. Der Countdown läuft, sobald zwei Länder kämpfen.</p>
+    <p class="hint">Die Rundenzeit gilt ab der nächsten Runde. Der Countdown läuft, sobald ein Land in der Arena ist.</p>
 
     <h2>Wenn ein Gegner fehlt</h2>
     <div class="row"><label class="check"><input id="sharkOn" data-num="shark.on" type="checkbox"> Hai greift an</label>
       <label>nach Sekunden <input id="sharkWait" data-num="shark.waitSec" type="number" min="3" max="600"></label><label>Leben des Hais <input id="sharkHp" data-num="shark.hp" type="number" min="1" max="10000"></label></div>
-    <div class="row"><label class="check"><input id="rivalOn" data-num="rival.on" type="checkbox"> Ein Land allein bekommt immer einen Gegner</label>
-      <label>nach Sekunden <input id="rivalWait" data-num="rival.waitSec" type="number" min="1" max="600"></label><label>Stärke (%) <input id="rivalP" data-num="rival.percent" type="number" min="1" max="100"></label></div>
-    <div class="row"><label class="check"><input id="fillOn" data-num="autoFill.on" type="checkbox"> Zufallsländer auch ohne Spende</label>
+    <div class="row"><label class="check"><input id="fillOn" data-num="autoFill.on" type="checkbox"> Land kommt von selbst</label>
       <label>nach Sekunden <input id="fillWait" data-num="autoFill.waitSec" type="number" min="3" max="600"></label></div>
 
     <h2>Chat</h2>

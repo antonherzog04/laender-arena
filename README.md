@@ -25,7 +25,7 @@ Das Spielfenster muss sichtbar bleiben: Browser bremsen verdeckte Tabs.
 - Jedes Geschenk gehört zu einem Land. Es bringt dessen Kämpfer in die Arena oder gibt ihm Leben (Leben der Stufe × Anzahl) und löst die Aktion seiner Stufe aus.
 - Die Kämpfer greifen den nächsten Gegner an, mit Blasenpistolen oder im Nahkampf (Dashboard). Ein Treffer kostet 1 Leben, dazu 1 je 20 Leben des Angreifers. Schläge können geblockt werden. Nach einem Geschenk ist der Kämpfer kurz geschützt.
 - Bei 0 Leben scheidet das Land aus. Ein neues Geschenk bringt es zurück.
-- Der Countdown startet, sobald zwei Länder kämpfen. Fehlt ein Gegner, kommt der Hai (Sieg über ihn: +5 Leben), später ein Land von selbst. Beides ist im Dashboard einstellbar.
+- Der Countdown startet mit dem ersten Land. Ist es allein, läuft die Zeit weiter und es gewinnt. Hai (Sieg über ihn: +5 Leben) und Zufallsländer gibt es in der Demo, im Dashboard einstellbar.
 - Bei 0:00 gewinnt das Land mit den meisten Leben. Es bleibt als Champion mit 1 Leben in der nächsten Runde. Jeder Rundensieg wird dem Land dauerhaft gutgeschrieben (Zahl an der Flagge, im Browser gespeichert).
 - Geschenke während Pause oder Siegerehrung zählen, sobald weitergespielt wird.
 - Geschenke ohne Zuordnung zählen als kleines Geschenk für das Land, das der Zuschauer zuletzt im Kommentar genannt hat, sonst für das schwächste Land in der Arena.
@@ -83,7 +83,7 @@ Test in der Browser-Konsole: `arena.bus.emit('gift', { user: 'Mia', gift: 'Rose'
 - Der Server verbindet sich nur mit TikTok, solange ein Spielfenster offen ist, und versucht es von selbst neu, bis du live bist.
 - Bei Geschenkserien zählt nur der Zuwachs. Nach einem Verbindungsabbruch werden verpasste Geschenke nachgeliefert (die letzten 500, solange der Server läuft).
 - Bilder, Namen und Preise kommen aus der Geschenkliste des Lives. Nicht zugeordnete Geschenke zählen nach ihrem Preis: 10 Coins sind 1 Leben, mindestens der Wert ihrer Stufe.
-- Mit Verbindung ist die Simulation immer aus. Länder kommen dann nur durch Kommentare, Geschenke, Follows und Likes; Ein Land allein bekommt nach 3 Sekunden einen Gegner, und die Zeit läuft nur im Kampf. Hai und Zufallsländer lassen sich im Dashboard wieder einschalten.
+- Mit Verbindung ist die Simulation immer aus. Länder kommen dann nur durch Kommentare, Geschenke, Follows und Likes; Hai und Zufallsländer lassen sich im Dashboard wieder einschalten.
 
 **Render (kostenloser Tarif):** Repository verbinden, `render.yaml` wird erkannt, `TIKTOK_USER` eintragen. `EULER_API_KEY` ist freiwillig und lässt sich später unter Environment ergänzen.
 

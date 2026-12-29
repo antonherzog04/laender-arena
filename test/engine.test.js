@@ -2,13 +2,13 @@
 const test = require('node:test'), eq = require('node:assert').strictEqual;
 require('../js/config.js'); require('../js/bus.js'); require('../js/engine.js');
 function setup(over = {}, rnd = () => 0.6) {
-  const cfg = Conf.clean({ ...Conf.DEFAULTS, roundSec: 180, comment: { on: false }, rival: { on: false }, ...over }), bus = new Bus(), log = [];
+  const cfg = Conf.clean({ ...Conf.DEFAULTS, roundSec: 180, comment: { on: false }, ...over }), bus = new Bus(), log = [];
   for (const t of ['round:start', 'round:go', 'round:end', 'action', 'out', 'enter', 'blow', 'join', 'visit']) bus.on(t, d => log.push([t, d]));
   const e = new Engine(bus, () => cfg, rnd); e.start();
   return { e, bus, cfg, all: t => log.filter(l => l[0] === t).map(l => l[1]), last: t => log.filter(l => l[0] === t).at(-1)?.[1], g: (gift, count = 1, user = 'a') => bus.emit('gift', { user, gift, count }), hp: id => e.fighters.get(id)?.hp };
 }
 test('Geschenk bestimmt das Land, Anzahl multipliziert', () => { const { g, hp } = setup(); g('rose', 5); eq(hp('DE'), 5); g('Doughnut'); eq(hp('DE'), 15); g('Swan'); eq(hp('AT'), 100); });
-test('Countdown startet erst mit dem zweiten Land', () => { const { e, g } = setup(); g('Rose'); e.tick(5000); eq(e.left, 180000); g('GG'); e.tick(5000); eq(e.left, 175000); eq(e.phase, 'run'); });
+test('Countdown startet mit dem ersten Land', () => { const { e, g } = setup({ autoFill: { on: false }, shark: { on: false } }); e.tick(5000); eq(e.left, 180000); g('Rose'); e.tick(5000); eq(e.left, 175000); });
 test('Kampf: Schaden, Schutz nach Geschenk, Ausscheiden', () => {
   const { e, bus, g, hp, last } = setup(); g('Rose', 2); g('GG'); bus.emit('fight', { a: 'DE', b: 'TR' }); eq(hp('TR'), 1); eq(last('blow').hits[0].blocked, true);
   e.tick(2000); bus.emit('fight', { a: 'DE', b: 'TR' }); eq(hp('TR'), undefined); eq(hp('DE'), 2); eq(last('out').team, 'TR');
@@ -17,7 +17,7 @@ test('Zwei Schwache schlagen sich nie beide raus', () => { const { e, bus, g } =
 test('Wurf trifft den Stärksten, Welle alle, Schutz blockt', () => {
   const { e, g, hp } = setup(); g('Rose', 50); g('GG', 20); e.tick(2000); g('Perfume'); eq(hp('DE'), 45); eq(hp('TR'), 20); g('Swan'); eq(hp('DE'), 35); eq(hp('TR'), 10); g('Rose'); g('Swan'); eq(hp('DE'), 36); eq(hp('TR'), undefined);
 });
-test('Hai kommt bei fehlendem Gegner, Sieg gibt 5 Leben', () => { const { e, bus, g, hp } = setup(); g('Rose', 200); e.tick(10000); eq(hp('HAI'), 10); eq(e.phase, 'wait'); e.tick(2000); bus.emit('fight', { a: 'DE', b: 'HAI' }); eq(hp('HAI'), undefined); eq(hp('DE'), 205); });
+test('Hai kommt bei fehlendem Gegner, Sieg gibt 5 Leben', () => { const { e, bus, g, hp } = setup(); g('Rose', 200); e.tick(10000); eq(hp('HAI'), 10); eq(e.phase, 'run'); e.tick(2000); bus.emit('fight', { a: 'DE', b: 'HAI' }); eq(hp('HAI'), undefined); eq(hp('DE'), 205); });
 test('Hai verschwindet, wenn er den Letzten besiegt', () => { const { e, bus, g } = setup({}, () => 0.1); g('Rose'); e.tick(10000); e.tick(2000); for (let i = 0; i < 3; i++) bus.emit('fight', { a: 'HAI', b: 'DE' }); eq(e.fighters.size <= 1, true); eq(e.countries().length + (e.fighters.has('HAI') ? 1 : 0) <= 1, true); });
 test('Ohne Zuschauer startet das Spiel von selbst', () => { const { e } = setup({ shark: { on: false } }); e.tick(25000); eq(e.countries().length, 2); eq(e.phase, 'run'); });
 test('Sieger bleibt als Champion mit 1 Leben, Siege bleiben nach dem Ausscheiden', () => {
@@ -44,7 +44,7 @@ test('Alle 2000 Likes bekommen alle Länder Leben', () => {
 });
 test('Kommentar bringt ein Land in die Arena, auch als Flagge', () => {
   const { e, bus, hp, all } = setup({ comment: { on: true, points: 3 }, autoFill: { on: false }, shark: { on: false } }), c = (user, text) => bus.emit('chat', { user, text });
-  e.tick(60000); eq(e.fighters.size, 0); c('a', 'Hallo'); eq(e.fighters.size, 0); c('a', 'Go Türkei!'); eq(hp('TR'), 3); eq(e.phase, 'wait'); c('b', 'los 🇩🇪🇩🇪'); eq(hp('DE'), 3); eq(e.phase, 'run');
+  e.tick(60000); eq(e.fighters.size, 0); c('a', 'Hallo'); eq(e.fighters.size, 0); c('a', 'Go Türkei!'); eq(hp('TR'), 3); c('b', 'los 🇩🇪🇩🇪'); eq(hp('DE'), 3); eq(e.phase, 'run');
   c('b', 'Türkei'); eq(hp('TR'), 3); c('b', 'Polen'); eq(hp('PL'), undefined); e.tick(21000); c('b', 'Polen'); eq(hp('PL'), 3); eq(all('visit').length, 3);
   bus.emit('cmd:pause'); c('z', 'Italien'); eq(hp('IT'), undefined); bus.emit('cmd:pause'); eq(hp('IT'), 3);
 });
@@ -54,14 +54,8 @@ test('Kommentare zählen nur, wenn niemand spendet', () => {
   g('Rose', 50); c('a', 'Türkei'); eq(hp('TR'), undefined); e.tick(59000); c('a', 'Türkei'); eq(hp('TR'), undefined); e.tick(1000); c('a', 'Türkei'); eq(hp('TR'), 3);
   g('Rose'); c('b', 'Polen'); eq(hp('PL'), undefined); bus.emit('follow', { user: 'b', id: 1 }); eq(hp('PL'), 5);
 });
-test('Ein Land allein bekommt immer einen Gegner, eine leere Arena bleibt leer', () => {
-  const { e, bus, g, hp, last } = setup({ rival: { on: true, waitSec: 3, percent: 50 }, autoFill: { on: false }, shark: { on: false } }), foe = () => e.countries().find(f => f.id !== 'DE');
-  e.tick(60000); eq(e.fighters.size, 0); g('Rose', 40); e.tick(2000); eq(e.fighters.size, 1); e.tick(1000); eq(foe().hp, 20); eq(e.phase, 'run');
-  e.tick(2000); while (foe()) bus.emit('fight', { a: 'DE', b: foe().id, shot: true }); eq(e.fighters.size, 1); e.tick(3000); eq(e.fighters.size, 2);
-  e.tick(180000); eq(last('round:end').winner, 'DE'); e.tick(8000); eq(hp('DE'), 1); e.tick(3000); eq(hp('DE'), 6); eq(foe().hp, 4);
-});
-test('Ohne Gegner steht die Zeit und niemand gewinnt', () => {
-  const { e, bus, g, all } = setup({ autoFill: { on: false }, shark: { on: false } });
-  g('Rose', 40); e.tick(600000); eq(e.left, 180000); e.enter('TR', 1); e.tick(2000); const left = e.left; while (e.fighters.has('TR')) bus.emit('fight', { a: 'DE', b: 'TR', shot: true });
-  e.tick(600000); eq(e.left, left); eq(all('round:end').length, 0); e.enter('TR', 5); e.tick(left); eq(all('round:end').length, 1);
+test('Ein Land allein: Zeit läuft, kein Gegner kommt, am Ende gewinnt es', () => {
+  const { e, g, last } = setup({ autoFill: { on: false }, shark: { on: false } });
+  e.tick(600000); eq(e.left, 180000); eq(e.phase, 'wait'); g('Rose', 5); eq(e.phase, 'run'); e.tick(100000); eq(e.left, 80000); eq(e.fighters.size, 1);
+  e.tick(80000); eq(last('round:end').winner, 'DE'); e.tick(8000); eq(e.round, 2); eq(e.phase, 'run'); eq(e.fighters.size, 1);
 });
