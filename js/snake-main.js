@@ -2,6 +2,8 @@
 {
   // /snake#ruhig: ohne Geschenktabelle und ohne Regeln im Bild, alles wirkt wie sonst
   if (location.hash === '#ruhig') Object.assign(SNAKE, { giftTable: false, showRules: false, tapTip: { ...SNAKE.tapTip, on: false } });
+  // /snake#tabelle: Geschenktabelle ja, Regeln für Likes und Follows nein
+  if (location.hash === '#tabelle') Object.assign(SNAKE, { showRules: false, tapTip: { ...SNAKE.tapTip, on: false } });
   addEventListener('hashchange', () => location.reload());
   const KEY = 'snake-live-v1', bus = new Bus(); let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* ohne Speicher */ }
   const num = v => (Number.isInteger(v) && v > 0 ? v : 0), engine = new SnakeEngine(bus, SNAKE, Math.random, { apfel: num(saved.apfel), bombe: num(saved.bombe), best: num(saved.best) });
