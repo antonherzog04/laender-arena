@@ -53,7 +53,8 @@ globalThis.Mascot = class {
     this.armL.rotation = this.arm.l + w * 0.04; this.armR.rotation = this.arm.r - w * 0.04;
     if (this.rays.visible) this.rays.rotation += dt * 0.0007;
     if (!this.level) {
-      if (now > (this.gestureAt ??= now + 2500)) { this.gesture(); this.gestureAt = now + (this.calling ? 1600 : 3200 + Math.random() * 2500); }
+      this.box.x = this.x + Math.sin(now / 1100) * 20; this.box.angle = Math.sin(now / 760) * 3; // wiegt sich ständig hin und her
+      if (now > (this.gestureAt ??= now + 2500)) { this.gesture(); this.gestureAt = now + (this.calling ? 1600 : 1500 + Math.random() * 1500); }
       if (now > this.blinkAt + 130) { this.look('Open', this.mood === 'nervös' ? 'Worry' : 'Smile'); this.blinkAt = now + 1800 + Math.random() * 3000; }
       else if (now > this.blinkAt) this.look('Shut', this.mood === 'nervös' ? 'Worry' : 'Smile');
     }

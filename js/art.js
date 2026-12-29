@@ -245,6 +245,17 @@
     bc.drawImage(a, x0, y0, w, h, (100 - w * s) / 2, (100 - h * s) / 2, w * s, h * s);
     return b.toDataURL('image/png');
   };
+  // Rundes Gesicht für den Ball: Profilbild, ohne Bild der erste Buchstabe des Namens
+  Art.face = (im, name) => {
+    const e = document.createElement('canvas'), c = e.getContext('2d'), R = 74, disc = r => { c.beginPath(); c.arc(80, 80, r, 0, 7); }; e.width = e.height = 160;
+    disc(R + 4); c.fillStyle = Art.INK; c.fill(); disc(R); c.fillStyle = '#ffd52e'; c.fill(); c.save(); disc(R - 7); c.clip();
+    if (im) { const s = Math.min(im.width, im.height); c.imageSmoothingQuality = 'high'; c.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 13, 13, 134, 134); }
+    else {
+      const ch = Array.from(String(name).replace(/[^\p{L}\d]/gu, ''))[0] ?? '?', hue = [...String(name)].reduce((a, x) => (a * 31 + x.codePointAt(0)) % 360, 7);
+      c.fillStyle = `hsl(${hue} 55% 42%)`; c.fillRect(0, 0, 160, 160); c.fillStyle = '#fff'; c.font = '84px "Lilita One", "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ch.toUpperCase(), 80, 85);
+    }
+    c.restore(); return e;
+  };
   function url(s, draw) { const e = document.createElement('canvas'); e.width = e.height = s; draw(e.getContext('2d')); return e.toDataURL(); }
   function memo(fn) { const m = {}; return k => m[k] ??= fn(k); }
 })();

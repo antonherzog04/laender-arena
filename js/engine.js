@@ -153,7 +153,7 @@ globalThis.Engine = class {
   // Ein Kommentar mit Ländername merkt das Land für Geschenke, die keiner Spalte zugeordnet sind.
   // Spendet gerade niemand, bringt der Kommentar das Land mit wenig Leben in die Arena.
   get chatOpen() { const c = this.cfg().comment; return c.on && this.clock - (this.paidAt ?? -1e12) >= c.quietSec * 1000; }
-  chat({ user, text }) {
+  chat({ user, text, pic }) {
     const flags = new Set(); // 🇹🇷 zählt wie TR
     text = String(text ?? '').replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, f => { flags.add([...f].map(x => String.fromCharCode(x.codePointAt(0) - 0x1F1E6 + 65)).join('')); return ' '; });
     const words = text.toLowerCase().match(/[\p{L}]+/gu) ?? [], line = ` ${words.join(' ')} `;
@@ -172,7 +172,7 @@ globalThis.Engine = class {
     }
     if (!this.chatOpen || this.fighters.has(id) || this.clock - (this.visits.get(user) ?? -1e9) < 20000) return;
     this.visits.delete(user); this.visits.set(user, this.clock); if (this.visits.size > 5000) this.visits.delete(this.visits.keys().next().value);
-    this.whenActive(() => { if (this.fighters.has(id) || !this.chatOpen) return; this.enter(id, this.cfg().comment.points); this.bus.emit('visit', { user, team: id }); this.state(); });
+    this.whenActive(() => { if (this.fighters.has(id) || !this.chatOpen) return; this.enter(id, this.cfg().comment.points); this.bus.emit('visit', { user, team: id, pic }); this.state(); });
   }
   cleanUser(u) { return String(u ?? '').trim().slice(0, 24) || 'Zuschauer'; }
 
@@ -195,7 +195,7 @@ globalThis.Engine = class {
     const key = JSON.stringify([f.id, user]); this.fans.set(key, (this.fans.get(key) ?? 0) + points);
     const cap = this.caps.get(f.id), sum = this.fans.get(key);
     if (!cap || cap.user === user || sum > cap.points) { this.caps.set(f.id, { user, points: sum }); if (cap?.user !== user) this.bus.emit('captain', { team: f.id, user, old: cap?.user }); }
-    this.bus.emit('action', { user, gift: name, icon: def.icon, img: def.img, tier: def.tier, action, count, team: f.id, points, hits, ms });
+    this.bus.emit('action', { user, pic: g.pic, gift: name, icon: def.icon, img: def.img, tier: def.tier, action, count, team: f.id, points, hits, ms });
     rivals.forEach(x => this.check(x, f)); this.state();
   }
 };

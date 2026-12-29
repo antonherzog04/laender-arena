@@ -16,6 +16,9 @@ export class GiftCounter {
 }
 export const userName = u => String(u?.nickname || u?.displayId || 'Zuschauer').slice(0, 24);
 
+// Profilbild, nur von TikToks eigenen Bildservern
+export const userPic = u => (u?.avatarThumb?.urlList ?? u?.avatarThumb?.url ?? []).find(x => { try { const l = new URL(x); return l.protocol === 'https:' && /(^|\.)tiktokcdn(-\w+)?\.com$/.test(l.hostname); } catch { return false; } });
+
 // Geschenkliste auf das Nötige kürzen: Name, Preis, Bild
 export const shortList = list => {
   const out = new Map();

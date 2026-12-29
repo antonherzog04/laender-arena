@@ -89,6 +89,7 @@ Test in der Browser-Konsole: `arena.bus.emit('gift', { user: 'Mia', gift: 'Rose'
 - Bei Geschenkserien zählt nur der Zuwachs. Nach einem Verbindungsabbruch werden verpasste Geschenke nachgeliefert (die letzten 500, solange der Server läuft).
 - Bilder, Namen und Preise kommen aus der Geschenkliste des Lives. Nicht zugeordnete Geschenke zählen nach ihrem Preis: 10 Coins sind 1 Leben, mindestens der Wert ihrer Stufe.
 - Das Spiel fordert im Bild nie zu Geschenken, Likes oder Follows auf, weil TikTok das als Verstoß wertet. Boni dafür sind im echten Live aus.
+- Wer schenkt oder sein Land schreibt, erscheint mit seinem TikTok-Profilbild auf dem Ball. Das Bild lädt nur das Spielfenster, der Server speichert es nicht. Im Dashboard abschaltbar.
 - Mit Verbindung ist die Simulation immer aus. Länder kommen dann nur durch Kommentare, Geschenke, Follows und Likes; Hai und Zufallsländer lassen sich im Dashboard wieder einschalten.
 
 **Render (kostenloser Tarif):** Repository verbinden, `render.yaml` wird erkannt, `TIKTOK_USER` eintragen. `EULER_API_KEY` ist freiwillig und lässt sich später unter Environment ergänzen.

@@ -7,7 +7,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent, RouteConfig } from 'tiktok-live-connector';
-import { GiftCounter, shortList, userName } from './bridge.mjs';
+import { GiftCounter, shortList, userName, userPic } from './bridge.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), USER = (process.env.TIKTOK_USER ?? '').trim().replace(/^@/, '');
 const PORT = Number(process.env.PORT) || 8080, BOOT = randomUUID();
@@ -76,7 +76,7 @@ async function session() {
   c.on(ControlEvent.ERROR, e => console.error('TikTok-Fehler:', e?.info ?? e?.message ?? e));
   c.on(ControlEvent.DISCONNECTED, () => done('getrennt'));
   c.on(WebcastEvent.STREAM_END, () => done('offline'));
-  c.on(WebcastEvent.CHAT, d => all('chat', { user: userName(d.user), text: String(d.content ?? '').slice(0, 200) }));
+  c.on(WebcastEvent.CHAT, d => all('chat', { user: userName(d.user), text: String(d.content ?? '').slice(0, 200), pic: userPic(d.user) }));
   c.on(WebcastEvent.FOLLOW, d => { if (d.user?.id) keep('follow', { seq: ++seq, user: userName(d.user), id: String(d.user.id) }); });
   let sent = 0; c.on(WebcastEvent.LIKE, d => { // höchstens zweimal pro Sekunde weitergeben
     const total = Number(d.total) || 0, room = String(c.roomId); if (!total || (likes?.room === room && total <= likes.total)) return;
@@ -89,7 +89,7 @@ async function session() {
   let greeted = 0; c.on(WebcastEvent.MEMBER, d => { if (!d.user?.id || !d.user.nickname || Date.now() - greeted < 4000) return; greeted = Date.now(); all('welcome', { user: userName(d.user) }); });
   c.on(WebcastEvent.GIFT, d => {
     const count = counter.count(d); if (!count) return;
-    const known = gifts.find(g => g.id === String(d.giftId)), g = { seq: ++seq, user: userName(d.user), gift: known?.name ?? d.gift?.name ?? '', coins: known?.coins ?? (Number(d.gift?.diamondCount) || 0), count };
+    const known = gifts.find(g => g.id === String(d.giftId)), g = { seq: ++seq, user: userName(d.user), gift: known?.name ?? d.gift?.name ?? '', coins: known?.coins ?? (Number(d.gift?.diamondCount) || 0), count, pic: userPic(d.user) };
     if (!g.gift) return console.error('Geschenk ohne Namen:', d.giftId);
     keep('gift', g);
   });

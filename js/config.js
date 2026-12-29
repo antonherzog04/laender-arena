@@ -97,6 +97,7 @@
     // TikTok verbietet, Geschenke einzufordern oder Likes und Follows gegen Belohnung zu tauschen.
     // Deshalb sind Endspurt, eigene Likes, Follow- und Like-Bonus im echten Live aus.
     finale: { on: !globalThis.LIVE, sec: 60 }, // Endspurt: am Ende der Runde zählen Geschenke doppelt
+    photo: { on: true }, // Profilbild des Zuschauers auf dem Ball, im Wechsel mit der Flagge
     chat: { on: true, block: '' }, // Chat im Bild, gesperrte Wörter mit Komma
     follow: { on: !globalThis.LIVE, points: 5 }, // Leben für das Land des neuen Followers
     likes: { on: !globalThis.LIVE, every: 2000, points: 10 }, // alle 2.000 Likes: Leben für alle in der Arena
@@ -132,6 +133,7 @@
       comment: { on: c.comment?.on !== false, points: int(c.comment?.points, 1, 1000, d.comment.points), quietSec: int(c.comment?.quietSec, 0, 3600, d.comment.quietSec) },
       wish: { on: c.wish?.on !== false, users: int(c.wish?.users, 1, 100, d.wish.users) },
       finale: { on: (c.finale?.on ?? d.finale.on) !== false, sec: int(c.finale?.sec, 5, 600, d.finale.sec) },
+      photo: { on: c.photo?.on !== false },
       chat: { on: c.chat?.on !== false, block: String(c.chat?.block ?? '').slice(0, 1000) },
       follow: { on: (c.follow?.on ?? d.follow.on) !== false, points: int(c.follow?.points, 1, 100000, d.follow.points) },
       likes: { on: (c.likes?.on ?? d.likes.on) !== false, every: int(c.likes?.every, 10, 1000000, d.likes.every), points: int(c.likes?.points, 1, 100000, d.likes.points) },
@@ -183,6 +185,7 @@
   // Was im Bild erscheint: keine Links, keine groben Beleidigungen
   const BAD = ['hurensohn', 'hure', 'fotze', 'nazi', 'hitler', 'nigger', 'nigga', 'faggot', 'schwuchtel', 'kanake', 'fick', 'fuck', 'bitch', 'wichser', 'missgeburt', 'spast'];
   const isBad = (c, s) => { const words = String(s).toLowerCase().normalize('NFKC').match(/[\p{L}\d]+/gu) ?? []; return [...BAD, ...names(c.chat.block)].some(b => words.some(w => w.startsWith(b)) || (b.includes(' ') && words.join(' ').includes(b))); };
+  const okUser = (c, u) => !isBad(c, u);
   const nick = (c, u) => (isBad(c, u) ? 'Zuschauer' : u);
   const chatText = (c, s) => { s = String(s ?? '').replace(/(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|de|net|org|gg|me|ly|io|ru|link|shop)\b\S*/gi, '').replace(/\s+/g, ' ').replace(/(.)\1{4,}/gu, '$1$1$1').trim().slice(0, 120); return isBad(c, s) ? '' : s; };
 
@@ -190,5 +193,5 @@
   const ART = { TR: 'die ', UA: 'die ', CH: 'die ', US: 'die ', PH: 'die ', LB: 'den ' };
   const den = id => (ART[id] ?? '') + TEAMS.find(t => t.id === id).name;
   const SHARK = { id: 'HAI', name: 'Hai' };
-  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, repair, liveGift, picture, nick, chatText, den, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
+  globalThis.Conf = { TEAMS, ANTHEMS, ACTIONS, TIERS, T, ICONS, SETS, DEFAULTS, KEY, SHARK, clean, load, save, names, findGift, live, setLive, repair, liveGift, picture, nick, okUser, chatText, den, team: id => (id === 'HAI' ? SHARK : TEAMS.find(t => t.id === id)) };
 })();

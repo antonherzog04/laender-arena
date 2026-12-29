@@ -43,7 +43,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
       .on('live:gifts', () => this.drawTable()).on('wins', d => { this.wins = d.wins; this.drawTable(); })
       .on('join', d => this.live(`${this.nick(d.user)} ist im Team ${Conf.team(d.team).name.replace('Team ', '')}`))
       .on('chat', d => { const text = Conf.chatText(this.cfg(), d.text); if (text) this.say(d.user, text); })
-      .on('visit', d => this.live(`${this.nick(d.user)} bringt ${Conf.team(d.team).name} in die Arena!`)).on('config', () => { this.drawTable(); this.drawBonus(); this.placeChat(); })
+      .on('visit', d => { this.setGuest(d.team, d.user, d.pic); this.live(`${this.nick(d.user)} bringt ${Conf.team(d.team).name} in die Arena!`); }).on('config', () => { this.drawTable(); this.drawBonus(); this.placeChat(); })
       .on('wish', d => { this.drawTable(); this.live(`Neu dabei: ${Conf.team(d.team).name}!`); })
       .on('wished', d => { const n = Conf.team(d.team).name, rest = d.need - d.count; this.live(rest > 0 ? `${n} gewünscht! Noch ${rest}× schreiben, dann ist es dabei` : `${n} kommt in der nächsten Runde dazu!`); })
       .on('welcome', d => this.onWelcome(d)).on('captain', d => this.onCaptain(d)).on('finale', d => this.onFinale(d)).on('likes:state', d => this.drawBonus(d)).on('bonus', d => this.onBonus(d));
@@ -69,11 +69,43 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     this.ribbon = this.add.container(CX, 1196, [this.add.image(0, 0, 'ribbon'), this.ribbonText = this.add.text(0, -8, '', { ...HEAD, fontSize: 58 }).setOrigin(0.5)]).setDepth(8).setVisible(false);
     this.pauseText = this.add.text(CX, CY, 'Pause', { ...HEAD, fontSize: 130, stroke: Art.INK, strokeThickness: 24 }).setOrigin(0.5).setDepth(30).setVisible(false);
   }
+  // ---------- Profilbilder ----------
+  // Je Zuschauer eine Textur. Bis das Bild geladen ist (oder wenn es keins gibt), steht dort der erste Buchstabe des Namens.
+  faceKey(user) {
+    this.faces ??= new Map(); let e = this.faces.get(user);
+    if (!e) {
+      e = { key: 'face-' + (this.faceNo = (this.faceNo ?? 0) + 1) }; this.textures.addCanvas(e.key, Art.face(null, this.nick(user))); this.faces.set(user, e);
+      if (this.faces.size > 80) { // älteste, gerade nicht gezeigte Bilder freigeben
+        const used = new Set([...this.lines.map(l => l.id), ...[...this.fighters.values()].map(f => f.guest), this.winFanUser, user]);
+        for (const [u, x] of this.faces) { if (this.faces.size <= 60) break; if (!used.has(u)) { this.textures.remove(x.key); this.faces.delete(u); } }
+      }
+    }
+    return e.key;
+  }
+  async loadFace(user, pic) {
+    if (!pic || !this.cfg().photo.on || !Conf.okUser(this.cfg(), user)) return;
+    const key = this.faceKey(user), e = this.faces.get(user); if (e.done) return; e.done = true;
+    try {
+      const r = await fetch(pic, { referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(r.status);
+      const src = URL.createObjectURL(await r.blob()), im = new Image(); try { im.src = src; await im.decode(); } finally { URL.revokeObjectURL(src); }
+      if (this.faces.get(user) !== e) return;
+      const t = this.textures.get(key), c = t.getContext(); c.clearRect(0, 0, 160, 160); c.drawImage(Art.face(im, user), 0, 0); t.refresh();
+    } catch { e.done = false; } // beim nächsten Geschenk noch einmal versuchen
+  }
+  // Wer zuletzt etwas für das Land getan hat, erscheint auf dem Ball
+  setGuest(team, user, pic) {
+    this.loadFace(user, pic); const f = this.fighters.get(team); if (!f || !this.cfg().photo.on) return;
+    f.guest = user; f.guestAt = this.time.now; f.photo.setTexture(this.faceKey(user)); f.capText = null;
+  }
+  label(f, face) {
+    const text = face ? this.nick(f.guest) : f.captain ? '★ ' + this.nick(f.captain) : ''; if (text === f.capText) return;
+    f.capText = text; f.cap.setColor(face ? '#ffffff' : '#ffe14d'); this.cut(f.cap, text, 250);
+  }
   // ---------- Chat im Bild ----------
   nick(u) { return Conf.nick(this.cfg(), u); }
   makeChat() {
     this.lines = []; this.chatBg = this.add.graphics();
-    this.rows = Array.from({ length: 5 }, (_, i) => { const y = 176 + i * 64; return { y, icon: this.add.image(52, y, 'gift-rose').setScale(0.46), name: this.add.text(0, y, '', { ...TEXT, fontSize: 30, color: '#ffe14d' }).setOrigin(0, 0.5), text: this.add.text(0, y, '', { ...TEXT, fontSize: 30 }).setOrigin(0, 0.5) }; });
+    this.rows = Array.from({ length: 5 }, (_, i) => { const y = 176 + i * 64; return { y, face: this.add.image(52, y, 'dot').setScale(0.3), icon: this.add.image(52, y, 'gift-rose').setScale(0.46), name: this.add.text(0, y, '', { ...TEXT, fontSize: 30, color: '#ffe14d' }).setOrigin(0, 0.5), text: this.add.text(0, y, '', { ...TEXT, fontSize: 30 }).setOrigin(0, 0.5) }; });
     this.thanksBg = this.add.graphics(); this.thanksIcon = this.add.image(-205, 0, 'gift-rose').setScale(0.8); this.thanksText = this.add.text(32, 0, '', { ...HEAD, fontSize: 40 }).setOrigin(0.5);
     this.thanksBg.fillStyle(0x17324d).fillRoundedRect(-262, -50, 524, 100, 34).fillStyle(0xe8324f).fillRoundedRect(-254, -42, 508, 84, 27);
     this.thanks = this.add.container(780, 432, [this.thanksBg, this.thanksIcon, this.thanksText]).setVisible(false);
@@ -81,18 +113,21 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   }
   placeChat() { const on = this.cfg().chat.on; this.mascot.place(on ? 780 : CX, on ? 0.8 : 1); this.thanks.x = on ? 780 : CX; this.drawChat(); }
   // Neue Zeilen kommen unten dazu, die ältesten fallen oben raus. Höchstens fünfmal pro Sekunde neu zeichnen.
+  // Eine Geschenkserie bleibt eine Zeile, deren Zahl hochzählt.
   say(user, text, gift) {
-    this.lines.push({ user: this.nick(user), text, gift }); if (this.lines.length > 5) this.lines.shift();
+    const same = gift?.n && this.lines.find(l => l.id === user && l.gift?.key === gift.key && l.gift.n && this.time.now - l.at < 12000);
+    if (same) { same.gift.n += gift.n; same.at = this.time.now; same.text = fmt(same.gift.n) + '×'; } else this.lines.push({ id: user, at: this.time.now, user: this.nick(user), text: gift?.n ? fmt(gift.n) + '×' : text, gift }); if (this.lines.length > 5) this.lines.shift();
     if (!this.chatTimer) this.chatTimer = this.time.delayedCall(200, () => { this.chatTimer = null; this.drawChat(); });
   }
   cut(t, str, w) { t.setText(str); let a = Array.from(str); while (t.width > w && a.length > 1) { a = a.slice(0, Math.max(1, Math.min(a.length - 1, Math.floor(a.length * w / t.width)))); t.setText(a.join('').trimEnd() + '…'); } }
   drawChat() {
     const on = this.cfg().chat.on, skip = 5 - this.lines.length; this.chatBg.clear();
     this.rows.forEach((r, i) => {
-      const l = on ? this.lines[i - skip] : null, show = !!l; r.icon.setVisible(show && !!l.gift); r.name.setVisible(show); r.text.setVisible(show); if (!l) return;
+      const l = on ? this.lines[i - skip] : null, show = !!l; r.icon.setVisible(show && !!l.gift); r.face.setVisible(show && !!l.gift?.n && this.cfg().photo.on); r.name.setVisible(show); r.text.setVisible(show); if (!l) return;
       const x = l.gift ? 84 : 36; if (l.gift) { const big = l.gift.scale ?? 0.46; r.icon.setTexture(l.gift.key).setScale(big); }
-      this.cut(r.name, l.gift ? l.user : l.user + ':', 170); r.name.x = x; r.text.x = x + r.name.width + 10; this.cut(r.text, l.text, 452 - r.text.x);
-      this.chatBg.fillStyle(l.gift ? 0xe8324f : 0x17324d, l.gift ? 0.92 : 0.72).fillRoundedRect(18, r.y - 28, r.text.x + r.text.width + 4, 56, 24);
+      this.cut(r.name, l.gift ? l.user : l.user + ':', 170); r.name.x = x; r.text.x = x + r.name.width + 10; this.cut(r.text, l.text, 452 - r.text.x); let end = r.text.x + r.text.width; r.icon.x = 52;
+      if (r.face.visible) { r.face.setTexture(this.faceKey(l.id)); r.icon.x = end + 34; end += 60; }
+      this.chatBg.fillStyle(l.gift ? 0xe8324f : 0x17324d, l.gift ? 0.92 : 0.72).fillRoundedRect(18, r.y - 28, end + 4, 56, 24);
     });
   }
   thank(text, key, scale) {
@@ -173,8 +208,8 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   }
   // Name des besten Helfers unter dem Kämpfer
   onCaptain({ team, user, old }) {
-    const f = this.fighters.get(team); if (!f) return; f.captain = user; this.cut(f.cap, '★ ' + this.nick(user), 250);
-    if (document.hidden) return; this.pulse(f.cap); 
+    const f = this.fighters.get(team); if (!f) return; f.captain = user;
+    if (document.hidden) return; this.pulse(f.cap);
   }
   onFinale({ factor }) { this.finale = factor; this.drawTable(); this.roundText.setText(`Geschenke ×${factor}`).setColor('#ffe14d'); this.fit(this.roundText, 270); this.timeText.setColor('#ffe14d'); this.shout(`Endspurt! Geschenke ×${factor}`); }
   side(text, team) { const k = text + team; if (k === this.sideKey) return; this.sideKey = k; this.sideBall.setVisible(!!team); if (team) this.sideBall.setTexture('ball-' + team); this.fit(this.sideText.setText(text), team ? 210 : 270).setX(team ? 936 : 906); }
@@ -202,8 +237,8 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   }
   onTick({ phase, left, alone, chatOpen }) {
     const t = clock(left);
-    if (t !== this.shown) { this.shown = t; this.timeText.setText(t); if (phase === 'run' && left <= 10000 && left > 0) { this.timeText.setColor('#ff6b6b'); this.pulse(this.timeText); } }
-    const call = alone && phase !== 'end' && !this.cfg().autoFill.on && !this.halted;
+    if (t !== this.shown) { this.shown = t; this.timeText.setText(t); if (phase === 'run' && left <= 20000 && left > 0) { this.timeText.setColor('#ff6b6b'); if (left <= 10000) this.pulse(this.timeText); } }
+    const call = alone && (chatOpen || !this.ranks?.length) && phase !== 'end' && !this.cfg().autoFill.on && !this.halted;
     const solo = this.ranks?.[0]?.id, ck = chatOpen + (solo ?? '');
     if (call && ck !== this.callKey) { this.callKey = ck; const [a, b] = this.callText.list; this.fit(a.setText(solo ? `Wer stoppt ${Conf.den(solo)}?` : 'Welches Land gewinnt?'), 560); this.fit(b.setText(chatOpen ? 'Schreib dein Land!' : 'Gleich öffnet der Chat!'), 560); }
     if (phase !== 'end' && !this.halted && this.time.now - (this.liveAt ?? 0) > 5000) this.hint();
@@ -222,10 +257,10 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     f.shadow = im('shadow', 0, 66); f.footL = im('foot', -26, 62); f.footR = im('foot', 26, 62);
     f.ball = im('ball-' + id, 0, 0).setScale(shark ? 0.86 : 0.82); f.eyes = im('eyes', 0, -8).setScale(0.86).setVisible(!shark);
     f.weapon = im('trident', 62, 34).setOrigin(0.5, 0.8).setScale(0.78).setVisible(!shark); f.buckler = im('buckler', -54, 26).setScale(0.66).setVisible(!shark);
-    f.crown = im('crown', 0, -80).setScale(0.66).setVisible(champ); f.ice = im('ice', 0, 0).setScale(0.9).setVisible(false); f.bubble = im('shield', 0, 0).setScale(0.84);
-    f.body = this.add.container(0, 0, [f.footL, f.footR, f.ball, f.eyes, f.buckler, f.weapon, f.crown, f.ice, f.bubble]);
+    f.crown = im('crown', 0, -80).setScale(0.66).setVisible(champ); f.photo = im('eyes', 0, 0).setScale(0.82).setVisible(false); f.ice = im('ice', 0, 0).setScale(0.9).setVisible(false); f.bubble = im('shield', 0, 0).setScale(0.84);
+    f.body = this.add.container(0, 0, [f.footL, f.footR, f.ball, f.eyes, f.photo, f.buckler, f.weapon, f.crown, f.ice, f.bubble]);
     f.plate = this.add.graphics(); f.name = this.add.text(0, 91, Conf.team(id).name.toUpperCase(), { ...HEAD, fontSize: 28 }).setOrigin(0.5); f.num = this.add.text(0, 124, '', { ...HEAD, fontSize: 34, stroke: Art.INK, strokeThickness: 7 }).setOrigin(0.5);
-    f.captain = captain; f.cap = this.add.text(0, 168, '', { ...HEAD, fontSize: 32, color: '#ffe14d', stroke: Art.INK, strokeThickness: 9 }).setOrigin(0.5); if (captain) this.cut(f.cap, '★ ' + this.nick(captain), 250);
+    f.captain = captain; f.cap = this.add.text(0, 168, '', { ...HEAD, fontSize: 32, color: '#ffe14d', stroke: Art.INK, strokeThickness: 9 }).setOrigin(0.5); 
     f.sign = this.add.container(0, -152, champ ? [this.add.graphics().fillStyle(0x17324d).fillRoundedRect(-84, -30, 168, 60, 18).fillStyle(0xe8324f).fillRoundedRect(-78, -24, 156, 48, 13), this.add.text(0, 0, label, { ...HEAD, fontSize: 36, color: '#ffe14d' }).setOrigin(0.5)] : []);
     f.box = this.add.container(f.x, f.y, [f.shadow, f.body, f.plate, f.name, f.num, f.cap, f.sign]).setScale(0.2);
     this.tweens.add({ targets: f.box, scale: 1, duration: 320, ease: 'Back.out' });
@@ -250,7 +285,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     const f = this.fighters.get(team); if (!f) return; this.fighters.delete(team);
     if (document.hidden) return this.drop(f);
     if (by) this.shout(`${Conf.team(team).name} scheidet aus!`);
-    f.eyes.setTexture('eyesHurt'); [f.plate, f.name, f.num, f.cap, f.sign, f.shadow, f.bubble, f.ice].forEach(o => o.setVisible(false));
+    f.photo.setVisible(false); f.eyes.setVisible(!f.shark).setTexture('eyesHurt'); [f.plate, f.name, f.num, f.cap, f.sign, f.shadow, f.bubble, f.ice].forEach(o => o.setVisible(false));
     this.fx.star.explode(10, f.x, f.y); const dir = f.x < CX ? -1 : 1;
     this.tweens.add({ targets: f.box, x: f.x + dir * 420, angle: dir * 640, scale: 0.4, duration: 800, onComplete: () => this.drop(f) });
     this.tweens.add({ targets: f.box, y: f.y - 260, duration: 400, yoyo: true, ease: 'Quad.out' });
@@ -277,7 +312,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
 
   // ---------- Geschenke ----------
   onAction(a) {
-    const who = this.nick(a.user), key = this.giftKey(a); this.say(who, `${fmt(a.count)}× ${a.gift}`, { key });
+    const who = this.nick(a.user), key = this.giftKey(a); this.setGuest(a.team, a.user, a.pic); this.say(a.user, '', { key, n: a.count });
     this.live(`${Conf.team(a.team).name} +${fmt(a.points)}  •  ${who}: ${fmt(a.count)}× ${a.gift}`);
     if (document.hidden) return; // im Hintergrund zählt nur der Spielstand
     this.thank(`Danke, ${who}!`, key, 0.8); this.mascot.react({ klein: 1, mittel: 2, gross: 3 }[a.tier]);
@@ -322,14 +357,15 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   makeWinner() {
     const T = (y, size, o) => this.add.text(0, y, '', { ...HEAD, fontSize: size, align: 'center', ...o }).setOrigin(0.5);
     this.winRays = this.add.image(0, -90, 'rays').setScale(0.7); this.winBall = this.add.image(0, -96, 'ball-DE').setScale(1.45);
-    this.winEyes = this.add.image(0, -108, 'eyes').setScale(1.5); this.winCrown = this.add.image(0, -232, 'crown').setScale(1.2);
+    this.winEyes = this.add.image(0, -108, 'eyes').setScale(1.5); this.winPhoto = this.add.image(0, -96, 'eyes').setScale(1.45).setVisible(false); this.winCrown = this.add.image(0, -232, 'crown').setScale(1.2);
     this.winSign = T(-318, 50, { color: '#ffe14d' }); this.winName = T(76, 84, { color: '#ffe14d' }); this.winInfo = T(152, 48); this.winFan = T(208, 36, TEXT); this.nextText = T(275, 36, TEXT);
     const disc = this.add.graphics().fillStyle(0x16365f, 0.95).fillCircle(0, 0, 379); this.winParts = [this.winRays, this.winBall, this.winEyes, this.winCrown];
-    this.winner = this.add.container(CX, CY, [disc, ...this.winParts, this.winSign, this.winName, this.winInfo, this.winFan, this.nextText]).setDepth(10).setVisible(false);
+    this.winner = this.add.container(CX, CY, [disc, this.winRays, this.winBall, this.winEyes, this.winPhoto, this.winCrown, this.winSign, this.winName, this.winInfo, this.winFan, this.nextText]).setDepth(10).setVisible(false);
   }
   onEnd({ round, winner, points, wins, fan, top = [] }) {
     if (this.finale) { this.finale = null; this.drawTable(); this.roundText.setScale(1).setColor('#ffffff').setText(`Runde ${round}`); }
     this.running = false; this.banners = []; this.ribbon.setVisible(false); this.tweens.killTweensOf(this.ribbon); this.timeText.setColor('#ffffff'); this.leader = null;
+    this.winFanUser = winner && fan && this.cfg().photo.on ? fan.user : null; this.winAt = this.time.now; this.winPhoto.setVisible(false); if (this.winFanUser) this.winPhoto.setTexture(this.faceKey(fan.user));
     this.winParts.forEach(o => o.setVisible(!!winner)); this.mascot.setMood('ruhig');
     if (winner) {
       const d = Conf.team(winner); this.winBall.setTexture('ball-' + winner); this.winSign.setText(this.winLabel(wins));
@@ -344,7 +380,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
   update(now, delta) {
     if (this.halted) return;
     const dt = Math.min(delta, 50) / 1000, list = [...this.fighters.values()];
-    this.mascot.update(now, delta); if (this.callText.visible) this.callText.setScale(1 + Math.sin(now / 260) * 0.035); this.lamps.alpha = 0.7 + Math.sin(now / 300) * 0.3; this.crowd.y = Math.abs(Math.sin(now / 260)) * -5; if (this.winner.visible) this.winRays.rotation += dt * 0.4;
+    this.mascot.update(now, delta); if (this.callText.visible) this.callText.setScale(1 + Math.sin(now / 260) * 0.035); this.lamps.alpha = 0.7 + Math.sin(now / 300) * 0.3; this.crowd.y = Math.abs(Math.sin(now / 260)) * -5; if (this.winner.visible) { this.winRays.rotation += dt * 0.4; if (this.winFanUser) { const p = (now - this.winAt) % 4000 > 1800; this.winPhoto.setVisible(p); this.winEyes.setVisible(!p); } }
     if (!this.running) return;
     const guns = this.cfg().fight === 'blasen';
     for (const f of list) {
@@ -378,6 +414,7 @@ globalThis.ArenaScene = class extends Phaser.Scene {
       f.footL.y = 62 + step * 7; f.footR.y = 62 - step * 7; f.eyes.x = 8; f.recoil = Math.max(0, (f.recoil ?? 0) - dt * 6);
       if (f.guns !== guns) { f.guns = guns; f.weapon.setTexture(guns ? 'blaster' : 'trident').setOrigin(guns ? 0.3 : 0.5, guns ? 0.6 : 0.8).setScale(guns ? 0.62 : 0.78); }
       if (guns) { f.weapon.rotation = -f.recoil * 0.35; f.weapon.x = 58 - f.recoil * 14; } else { f.weapon.rotation = 0.35 + Math.sin(f.swing * Math.PI) * 1.2; f.weapon.x = 62 + Math.sin(f.swing * Math.PI) * 26; }
+      const face = !!f.guest && this.cfg().photo.on && (now - f.guestAt) % 8000 < 4500; f.photo.setVisible(face).setScale(0.82 * f.face, 0.82); f.eyes.setVisible(!f.shark && !face); this.label(f, face);
       f.ice.setVisible(icy); f.bubble.setVisible(f.safe > now); f.eyes.setTexture(f.hurt > now ? 'eyesHurt' : 'eyes'); f.sign.y = -112 - z * 40 - (z - 1) * 100;
     }
     this.ballLayer.sort('depth');
