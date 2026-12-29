@@ -35,7 +35,7 @@ globalThis.Engine = class {
     if (this.phase !== 'wait') this.left = Math.max(0, this.left - ms);
     if (this.left === 0) return this.phase === 'run' ? this.end() : this.start();
     if (this.phase !== 'end') this.fillArena(ms);
-    this.bus.emit('round:tick', { round: this.round, phase: this.phase, left: this.left, alone: this.countries().length < 2 });
+    this.bus.emit('round:tick', { round: this.round, phase: this.phase, left: this.left, alone: this.countries().length < 2, chatOpen: this.chatOpen });
   }
   // Fehlt ein Gegner, kommt erst der Hai und später ein Land von selbst.
   fillArena(ms) {
@@ -128,7 +128,8 @@ globalThis.Engine = class {
   }
 
   // Ein Kommentar mit Ländername merkt das Land für Geschenke, die keiner Spalte zugeordnet sind.
-  // Ist das Land nicht in der Arena, kommt es dadurch mit wenig Leben dazu.
+  // Spendet gerade niemand, bringt der Kommentar das Land mit wenig Leben in die Arena.
+  get chatOpen() { const c = this.cfg().comment; return c.on && this.clock - (this.paidAt ?? -1e12) >= c.quietSec * 1000; }
   chat({ user, text }) {
     const flags = new Set(); // 🇹🇷 zählt wie TR
     text = String(text ?? '').replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, f => { flags.add([...f].map(x => String.fromCharCode(x.codePointAt(0) - 0x1F1E6 + 65)).join('')); return ' '; });
@@ -140,16 +141,16 @@ globalThis.Engine = class {
       this.users.delete(user); this.users.set(user, id); if (this.users.size > 5000) this.users.delete(this.users.keys().next().value);
       this.bus.emit('join', { user, team: id });
     }
-    if (!this.cfg().comment.on || this.fighters.has(id) || this.clock - (this.visits.get(user) ?? -1e9) < 20000) return;
+    if (!this.chatOpen || this.fighters.has(id) || this.clock - (this.visits.get(user) ?? -1e9) < 20000) return;
     this.visits.delete(user); this.visits.set(user, this.clock); if (this.visits.size > 5000) this.visits.delete(this.visits.keys().next().value);
-    this.whenActive(() => { if (this.fighters.has(id)) return; this.enter(id, this.cfg().comment.points); this.bus.emit('visit', { user, team: id }); this.state(); });
+    this.whenActive(() => { if (this.fighters.has(id) || !this.chatOpen) return; this.enter(id, this.cfg().comment.points); this.bus.emit('visit', { user, team: id }); this.state(); });
   }
   cleanUser(u) { return String(u ?? '').trim().slice(0, 24) || 'Zuschauer'; }
 
   gift(g) {
     if (!this.active) { if (this.pending.length < 2000) this.pending.push(g); return; }
     const c = this.cfg(), name = String(g.gift ?? '').trim(); if (!name) return;
-    this.giftAt = this.clock;
+    this.giftAt = this.paidAt = this.clock;
     const user = this.cleanUser(g.user), ids = c.columns.map(k => k.team);
     let def = Conf.findGift(c, name); // nicht zugeordnete Geschenke zählen nach ihrem Preis
     if (!def) { const fav = this.users.get(user), weak = this.ranking().at(-1)?.id, coins = Math.max(0, Number(g.coins) || 0); def = { tier: coins >= 400 ? 'gross' : coins >= 15 ? 'mittel' : 'klein', icon: 'paket', img: Conf.liveGift(name)?.data, team: ids.includes(fav) ? fav : weak ?? ids[0], points: Math.floor(coins / 10) }; }

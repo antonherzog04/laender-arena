@@ -170,10 +170,11 @@ globalThis.ArenaScene = class extends Phaser.Scene {
     if (!paused && this.halted) for (const f of this.fighters.values()) { const d = this.time.now - this.haltedAt; f.frozen += d; f.safe += d; f.next += d; }
     this.halted = paused; this.pauseText.setVisible(paused);
   }
-  onTick({ phase, left, alone }) {
+  onTick({ phase, left, alone, chatOpen }) {
     const t = clock(left);
     if (t !== this.shown) { this.shown = t; this.timeText.setText(t); if (phase === 'run' && left <= 10000 && left > 0) { this.timeText.setColor('#ff6b6b'); this.pulse(this.timeText); } }
     const call = alone && phase !== 'end' && !this.cfg().autoFill.on && !this.halted;
+    if (call && chatOpen !== this.callOpen) { this.callOpen = chatOpen; const [a, b] = this.callText.list; a.setText(chatOpen ? 'Schreib dein Land' : 'Gegner gesucht!'); b.setText(chatOpen ? 'in den Chat!' : 'Schick ein Geschenk'); }
     if (call !== this.callText.visible) { this.callText.setVisible(call); this.mascot.calling = call; }
     if (phase === 'end') { this.nextText.setText(`Nächste Runde in ${Math.ceil(left / 1000)}`); return; }
     this.mascot.setMood(phase === 'run' && left <= 10000 ? 'nervös' : 'ruhig');

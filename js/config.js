@@ -63,7 +63,7 @@
     // Mit TikTok-Verbindung kommen Länder nur durch echte Zuschauer
     shark: { on: !globalThis.LIVE, hp: 10, waitSec: 10 },
     autoFill: { on: !globalThis.LIVE, waitSec: 25 },
-    comment: { on: true, points: 3 }, // Ländername im Chat bringt das Land in die Arena
+    comment: { on: true, points: 3, quietSec: 60 }, // Ländername im Chat bringt das Land in die Arena, wenn so lange niemand gespendet hat
     chat: { on: true, block: '' }, // Chat im Bild, gesperrte Wörter mit Komma
     follow: { on: true, points: 5 }, // Leben für das Land des neuen Followers
     likes: { on: true, every: 2000, points: 10 }, // alle 2.000 Likes: Leben für alle in der Arena
@@ -94,7 +94,7 @@
       columns: columns.length >= 2 ? columns : d.columns,
       shark: { on: (c.shark?.on ?? d.shark.on) !== false, hp: int(c.shark?.hp, 1, 10000, d.shark.hp), waitSec: int(c.shark?.waitSec, 3, 600, d.shark.waitSec) },
       autoFill: { on: (c.autoFill?.on ?? d.autoFill.on) !== false, waitSec: int(c.autoFill?.waitSec, 3, 600, d.autoFill.waitSec) },
-      comment: { on: c.comment?.on !== false, points: int(c.comment?.points, 1, 1000, d.comment.points) },
+      comment: { on: c.comment?.on !== false, points: int(c.comment?.points, 1, 1000, d.comment.points), quietSec: int(c.comment?.quietSec, 0, 3600, d.comment.quietSec) },
       chat: { on: c.chat?.on !== false, block: String(c.chat?.block ?? '').slice(0, 1000) },
       follow: { on: c.follow?.on !== false, points: int(c.follow?.points, 1, 100000, d.follow.points) },
       likes: { on: c.likes?.on !== false, every: int(c.likes?.every, 10, 1000000, d.likes.every), points: int(c.likes?.points, 1, 100000, d.likes.points) },

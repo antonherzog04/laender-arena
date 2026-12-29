@@ -49,3 +49,8 @@ test('Kommentar bringt ein Land in die Arena, auch als Flagge', () => {
   bus.emit('cmd:pause'); c('z', 'Italien'); eq(hp('IT'), undefined); bus.emit('cmd:pause'); eq(hp('IT'), 3);
 });
 test('Chat im Bild ohne Links und Beleidigungen', () => { const c = Conf.clean({ chat: { block: 'Banane' } }); eq(Conf.chatText(c, 'schau  www.x.de/abc hier'), 'schau hier'); eq(Conf.chatText(c, 'du Hurensohn'), ''); eq(Conf.chatText(c, 'bananenbrot'), ''); eq(Conf.chatText(c, 'jaaaaaaaaa'), 'jaaa'); eq(Conf.chatText(c, 'Gewinnt Deutschland?'), 'Gewinnt Deutschland?'); eq(Conf.nick(c, 'Hitler88'), 'Zuschauer'); eq(Conf.nick(c, 'Mia'), 'Mia'); });
+test('Kommentare zählen nur, wenn niemand spendet', () => {
+  const { e, bus, g, hp } = setup({ comment: { on: true, points: 3, quietSec: 60 }, autoFill: { on: false }, shark: { on: false } }), c = (user, text) => bus.emit('chat', { user, text });
+  g('Rose', 50); c('a', 'Türkei'); eq(hp('TR'), undefined); e.tick(59000); c('a', 'Türkei'); eq(hp('TR'), undefined); e.tick(1000); c('a', 'Türkei'); eq(hp('TR'), 3);
+  g('Rose'); c('b', 'Polen'); eq(hp('PL'), undefined); bus.emit('follow', { user: 'b', id: 1 }); eq(hp('PL'), 5);
+});
