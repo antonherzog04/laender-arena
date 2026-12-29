@@ -168,16 +168,17 @@
         const bomb = kind === 'bombe', pop = this.pops?.['chat' + kind] > this.t - 300 ? 8 : 0; this.rr(c, x - pop / 2, 236 - pop / 2, 381 + pop, 128 + pop, 30, INK); this.rr(c, x + 6, 242, 369, 116, 25, bg); this.text('Kommentiere', x + 24, 268, 28, '#ffe9a8', { align: 'left', font: 'Nunito, Arial, sans-serif' }); this.text(word, x + 24, 318, 60, '#fff', { align: 'left', line: 10, max: 210 });
         bomb ? this.bomb(x + 302, 286, 1.05, 'klein') : this.apple(x + 306, 288, 1.0, 'klein'); this.text((bomb ? '−' : '+') + fmt(bomb ? play.bomb : play.apples), x + 338, 330, 40, '#ffe14d', { line: 10 });
       });
-      const cards = play ? [] : this.cfg.columns.flatMap(col => col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g })));
+      const cards = play || !this.cfg.giftTable ? [] : this.cfg.columns.flatMap(col => col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g })));
       cards.forEach((k, i) => {
         const x = 26 + i * 129.5, bomb = k.kind === 'bombe', pop = this.pops?.[k.kind + k.tier] > this.t - 300 ? 8 : 0; this.rr(c, x - pop / 2, 236 - pop / 2, 122 + pop, 128 + pop, 26, INK); this.rr(c, x + 5, 241, 112, 118, 21, bomb ? '#8d1f4a' : '#5fa83c');
         { const im = this.pic(Conf.picture(k.g) ?? Art.iconUrl(k.g.icon)); if (im.complete && im.naturalWidth) c.drawImage(im, x + 23, 243, 76, 76); }
         const [p, v] = this.cfg.tiers[k.tier][k.kind]; c.font = `34px ${HEAD}`; const t = (bomb ? '−' : '+') + fmt(p * v), w = c.measureText(t).width; this.text(t, x + 46, 338, 34, '#fff', { line: 8, max: 72 }); const ix = x + 46 + Math.min(72, w) / 2 + 20; bomb ? this.bomb(ix, 338, 0.42, k.tier) : this.apple(ix, 340, 0.42, 'klein');
       });
-      if (this.cfg.showRules) this.rules();
+      if (!play && !this.cfg.giftTable) this.stats();
+      if (this.cfg.showRules) this.rules(); else this.progress();
       const by = Y0 + this.cfg.h * S + 64, age = Math.min(1, (this.t - this.msg.at) / 180), who = this.msg.who; c.save(); c.translate(540, by); c.scale(0.9 + 0.1 * ease(age), 0.9 + 0.1 * ease(age)); this.rr(c, -504, -40, 1008, 80, 40, INK);
       c.font = TEXT; const w = Math.min(860, c.measureText(this.msg.text).width); if (who) c.drawImage(this.face({ user: who }), -w / 2 - 46, -34, 68, 68); this.text(this.msg.text, who ? 34 : 0, 2, 34, '#fff', { max: 860, font: 'Nunito, Arial, sans-serif' }); c.restore();
-      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', this.cfg.chatPlay.on ? 'Apfel oder Bombe? Schreib es in den Chat' : 'Team Apfel oder Team Bombe?'][this.no % 3]); }
+      if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', this.cfg.chatPlay.on ? 'Apfel oder Bombe? Schreib es in den Chat' : this.cfg.giftTable ? 'Team Apfel oder Team Bombe?' : `Der Rekord liegt bei ${fmt(Math.max(e.best, e.top))}`][this.no % 3]); }
       this.chat(30, by + 50, 474, 326);
       // Bestenlisten rechts daneben
       [['apfel', 'Helfer', '#3f7a26', 516], ['bombe', 'Saboteure', '#8d1f4a', 786]].forEach(([kind, title, bg, x]) => {
@@ -185,6 +186,13 @@
         l.forEach((u, i) => { const z = y + 90 + i * 51; c.drawImage(this.face(u), x + 14, z - 20, 40, 40); this.text(fmt(u.n), x + 247, z + 1, 28, '#ffe14d', { align: 'right', max: 70 }); this.text(this.nick(u.user), x + 60, z + 1, 26, '#fff', { align: 'left', max: 108, font: 'Nunito, Arial, sans-serif', cut: true }); });
         if (!l.length) this.text('Noch niemand', x + 130, y + 190, 28, '#e6cdee', { max: 230, font: 'Nunito, Arial, sans-serif' });
       });
+    }
+    // Reiner Spielstand für die ruhige Ansicht
+    stats() {
+      const e = this.e, c = this.c; [['Runde', e.round], ['Äpfel im Feld', e.count('apfel')], ['Bomben im Feld', e.count('bombe')]].forEach(([label, v], i) => { const x = 26 + i * 259; this.rr(c, x, 236, 251, 128, 26, INK); this.rr(c, x + 5, 241, 241, 118, 21, '#6d3a7c'); this.text(label, x + 125, 272, 28, '#ffe9a8', { max: 225, font: 'Nunito, Arial, sans-serif' }); this.text(fmt(v), x + 125, 323, 56, '#fff', { max: 220, line: 9 }); });
+    }
+    progress() {
+      const c = this.c, p = Math.min(1, this.e.body.length / (this.cfg.w * this.cfg.h)); this.rr(c, 26, 370, 1028, 58, 29, INK); this.rr(c, 31, 375, Math.max(48, 1018 * p), 48, 24, '#5fa83c'); this.text(`${Math.floor(p * 100)} % vom Feld geschafft`, 540, 400, 34, '#fff', { line: 8 });
     }
     rules() {
       const c = this.c, chip = (x, label, n, look) => { this.rr(c, x, 370, 506, 58, 29, INK); this.rr(c, x + 5, 375, 496, 48, 24, '#b8366b'); this.text(label, x + 66, 400, 34, '#fff', { align: 'left', max: 260 }); this.text(`+${fmt(n)}`, x + 436, 400, 38, '#ffe14d', { align: 'right' }); this.apple(x + 466, 402, 0.56, look); };
