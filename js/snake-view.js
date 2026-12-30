@@ -18,10 +18,11 @@
         .on('snake:eat', d => { const [x, y] = this.at(d.cell); this.gulp = this.t; this.bulges ??= []; if (this.t - (this.bulges.at(-1) ?? -1e9) > 260) this.bulges.push(this.t); this.spray(x, y, d.value > 5 ? 26 : 8, ['#ff4d5e', '#ffd84a', '#8fe36b']); if (this.t - (this.bubble?.at ?? -1e9) > 5000 && Math.random() < 0.3) this.talk(['Lecker!', 'Mjam!', 'Mehr davon!'][Math.random() * 3 | 0]); })
         .on('snake:boom', d => this.onBoom(d)).on('snake:start', () => { this.fin = null; }).on('snake:end', d => { this.fin = d; this.finAt = this.t; if (d.winner === 'apfel') for (let i = 0; i < 90; i++) this.bit(Math.random() * 1080, Y0 - 60, (Math.random() - 0.5) * 200, 200 + Math.random() * 500, 2600, ['#ff4d5e', '#ffd84a', '#8fe36b', '#5bd6ff'][i % 4], 16); });
     }
-    // Hochkant-Tablets: nur Kopfzeile und Feld über die volle Breite, unten liegt dort ohnehin der Chat von TikTok
+    // Hochkant-Tablets: Kopfzeile und Feld liegen in den oberen drei Vierteln. Darunter bleibt Platz für den Chat von TikTok,
+    // Chatfenster und Bestenlisten entfallen dort. Der Hintergrund füllt die ganze Breite.
     fit() {
-      const r = innerWidth / innerHeight, tablet = navigator.maxTouchPoints > 1 && r > 0.62 && r < 0.9, h = tablet ? Math.round(Math.min(1568, Math.max(1460, 1080 / r))) : 1920; this.top = tablet ? 1568 - h : 0;
-      if (this.cv.height !== h) this.cv.height = h;
+      const r = innerWidth / innerHeight; this.tablet = navigator.maxTouchPoints > 1 && r > 0.62 && r < 0.9; const h = this.tablet ? 1838 : 1920, w = this.tablet ? Math.round(h * r) : 1080; this.top = this.tablet ? 82 : 0; this.side = (w - 1080) / 2;
+      if (this.cv.height !== h || this.cv.width !== w) { this.cv.width = w; this.cv.height = h; }
     }
     nick(u) { return Conf.nick(this.cfg, u); }
     what(kind, n, tier) { return kind === 'bombe' ? (tier === 'gross' ? (n === 1 ? 'eine Riesenbombe' : `${fmt(n)} Riesenbomben`) : `${fmt(n)} ${n === 1 ? 'Bombe' : 'Bomben'}`) : `${fmt(n)} ${n === 1 ? 'Apfel' : 'Äpfel'}`; }
@@ -185,6 +186,7 @@
       const by = Y0 + this.cfg.h * S + 64, age = Math.min(1, (this.t - this.msg.at) / 180), who = this.msg.who; c.save(); c.translate(540, by); c.scale(0.9 + 0.1 * ease(age), 0.9 + 0.1 * ease(age)); this.rr(c, -504, -40, 1008, 80, 40, INK);
       c.font = TEXT; const w = Math.min(860, c.measureText(this.msg.text).width); if (who) c.drawImage(this.face({ user: who }), -w / 2 - 46, -34, 68, 68); this.text(this.msg.text, who ? 34 : 0, 2, 34, '#fff', { max: 860, font: 'Nunito, Arial, sans-serif' }); c.restore();
       if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', this.cfg.chatPlay.on ? 'Apfel oder Bombe? Schreib es in den Chat' : this.cfg.giftTable ? 'Team Apfel oder Team Bombe?' : `Der Rekord liegt bei ${fmt(Math.max(e.best, e.top))}`][this.no % 3]); }
+      if (this.tablet) return;
       this.chat(30, by + 50, 474, 326);
       // Bestenlisten rechts daneben
       [['apfel', 'Helfer', '#3f7a26', 516], ['bombe', 'Saboteure', '#8d1f4a', 786]].forEach(([kind, title, bg, x]) => {
@@ -242,7 +244,7 @@
       this.text(`Neue Runde in ${Math.max(1, Math.ceil(this.e.left / 1000))}`, 0, 254, 44, '#fff', { line: 12 }); c.restore();
     }
     draw(dt) {
-      const c = this.c, e = this.e; this.t += dt; c.setTransform(1, 0, 0, 1, 0, -this.top); this.shake *= Math.exp(-dt / 110); if (this.shake > 0.5) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake); c.drawImage(this.bg, 0, 0); this.hud();
+      const c = this.c, e = this.e; this.t += dt; c.setTransform(1, 0, 0, 1, this.side, -this.top); if (this.side) c.drawImage(this.bg, 0, 0, 2, 1920, -this.side - 40, 0, this.side * 2 + 1160, 1920); this.shake *= Math.exp(-dt / 110); if (this.shake > 0.5) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake); c.drawImage(this.bg, 0, 0); this.hud();
       for (const [cell, it] of e.items) {
         const [x, y] = this.at(cell), age = Math.min(1, (this.t - (this.born?.get(cell) ?? 0)) / 260), k = Q * ease(age) * (it.kind === 'bombe' ? { klein: 1, mittel: 1.15, gross: 1.7 }[it.tier] : { klein: 1, mittel: 1.05, gross: 1.1 }[it.tier]) * (1 + Math.sin(this.t / 260 + cell) * 0.04);
         if (it.kind === 'bombe') { if (it.tier !== 'gross') { const r = (this.cfg.tiers[it.tier].radius + 0.5) * S; c.save(); c.beginPath(); c.rect(X0, Y0, this.cfg.w * S, this.cfg.h * S); c.clip(); c.fillStyle = `rgba(232,50,79,${0.1 + 0.12 * (1 - it.fuse / it.total)})`; c.beginPath(); c.roundRect(x - r, y - r, r * 2, r * 2, 22); c.fill(); c.restore(); } this.bomb(x, y, k, it.tier, it.fuse / it.total); } else this.apple(x, y, k, it.like ? 'like' : it.tier);
