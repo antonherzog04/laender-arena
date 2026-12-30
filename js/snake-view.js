@@ -5,6 +5,7 @@
   globalThis.SnakeView = class {
     constructor(bus, engine, canvas) {
       this.e = engine; this.cfg = engine.cfg; this.cv = canvas; this.c = canvas.getContext('2d'); this.faces = new Map(); this.pics = new Map(); this.bits = []; this.floats = []; this.log = []; this.shake = 0; this.t = 0; this.dir = 0; this.say('Wie lang wird die Schlange?');
+      this.fit(); addEventListener('resize', () => this.fit());
       this.bg = this.board(); this.tipAt = -1e9; this.tipNext = this.cfg.tapTip.everyMs / 2; bus.on('taps', () => { this.tipNext = Math.max(this.tipNext, this.t + 25000); });
       bus.on('snake:item', d => { if (d.user) this.face(d); this.born ??= new Map(); this.born.set(d.cell, this.t); })
         .on('snake:gift', d => { (this.pops ??= {})[d.kind + d.tier] = this.t; this.say(`${this.nick(d.user)} schickt ${this.what(d.kind, d.total, d.tier)}`, d); this.thanks = { ...d, at: this.t }; })
@@ -16,6 +17,11 @@
         .on('snake:wave', () => this.say('Neue Äpfel sind da!'))
         .on('snake:eat', d => { const [x, y] = this.at(d.cell); this.gulp = this.t; this.bulges ??= []; if (this.t - (this.bulges.at(-1) ?? -1e9) > 260) this.bulges.push(this.t); this.spray(x, y, d.value > 5 ? 26 : 8, ['#ff4d5e', '#ffd84a', '#8fe36b']); if (this.t - (this.bubble?.at ?? -1e9) > 5000 && Math.random() < 0.3) this.talk(['Lecker!', 'Mjam!', 'Mehr davon!'][Math.random() * 3 | 0]); })
         .on('snake:boom', d => this.onBoom(d)).on('snake:start', () => { this.fin = null; }).on('snake:end', d => { this.fin = d; this.finAt = this.t; if (d.winner === 'apfel') for (let i = 0; i < 90; i++) this.bit(Math.random() * 1080, Y0 - 60, (Math.random() - 0.5) * 200, 200 + Math.random() * 500, 2600, ['#ff4d5e', '#ffd84a', '#8fe36b', '#5bd6ff'][i % 4], 16); });
+    }
+    // Hochkant-Tablets: nur Kopfzeile und Feld über die volle Breite, unten liegt dort ohnehin der Chat von TikTok
+    fit() {
+      const r = innerWidth / innerHeight, tablet = navigator.maxTouchPoints > 1 && r > 0.62 && r < 0.9, h = tablet ? Math.round(Math.min(1568, Math.max(1460, 1080 / r))) : 1920; this.top = tablet ? 1568 - h : 0;
+      if (this.cv.height !== h) this.cv.height = h;
     }
     nick(u) { return Conf.nick(this.cfg, u); }
     what(kind, n, tier) { return kind === 'bombe' ? (tier === 'gross' ? (n === 1 ? 'eine Riesenbombe' : `${fmt(n)} Riesenbomben`) : `${fmt(n)} ${n === 1 ? 'Bombe' : 'Bomben'}`) : `${fmt(n)} ${n === 1 ? 'Apfel' : 'Äpfel'}`; }
@@ -236,7 +242,7 @@
       this.text(`Neue Runde in ${Math.max(1, Math.ceil(this.e.left / 1000))}`, 0, 254, 44, '#fff', { line: 12 }); c.restore();
     }
     draw(dt) {
-      const c = this.c, e = this.e; this.t += dt; c.setTransform(1, 0, 0, 1, 0, 0); this.shake *= Math.exp(-dt / 110); if (this.shake > 0.5) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake); c.drawImage(this.bg, 0, 0); this.hud();
+      const c = this.c, e = this.e; this.t += dt; c.setTransform(1, 0, 0, 1, 0, -this.top); this.shake *= Math.exp(-dt / 110); if (this.shake > 0.5) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake); c.drawImage(this.bg, 0, 0); this.hud();
       for (const [cell, it] of e.items) {
         const [x, y] = this.at(cell), age = Math.min(1, (this.t - (this.born?.get(cell) ?? 0)) / 260), k = Q * ease(age) * (it.kind === 'bombe' ? { klein: 1, mittel: 1.15, gross: 1.7 }[it.tier] : { klein: 1, mittel: 1.05, gross: 1.1 }[it.tier]) * (1 + Math.sin(this.t / 260 + cell) * 0.04);
         if (it.kind === 'bombe') { if (it.tier !== 'gross') { const r = (this.cfg.tiers[it.tier].radius + 0.5) * S; c.save(); c.beginPath(); c.rect(X0, Y0, this.cfg.w * S, this.cfg.h * S); c.clip(); c.fillStyle = `rgba(232,50,79,${0.1 + 0.12 * (1 - it.fuse / it.total)})`; c.beginPath(); c.roundRect(x - r, y - r, r * 2, r * 2, 22); c.fill(); c.restore(); } this.bomb(x, y, k, it.tier, it.fuse / it.total); } else this.apple(x, y, k, it.like ? 'like' : it.tier);

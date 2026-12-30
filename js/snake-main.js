@@ -13,6 +13,9 @@
   let last = performance.now();
   const frame = now => { const dt = Math.min(250, Math.max(0, now - last)); last = now; try { engine.tick(dt); view.draw(dt); } catch (e) { console.error(e); } requestAnimationFrame(frame); };
   requestAnimationFrame(frame); // im Hintergrund pausiert das Spiel, Geschenke warten so lange
+  // Tippen schaltet auf Tablets und Android-Handys echtes Vollbild ein; als App vom Home-Bildschirm ist es das schon
+  const full = () => { const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone, el = document.documentElement, go = el.requestFullscreen ?? el.webkitRequestFullscreen; if (!app && go && navigator.maxTouchPoints > 1 && !(document.fullscreenElement ?? document.webkitFullscreenElement)) try { go.call(el)?.catch?.(() => {}); } catch { /* nicht unterstützt */ } };
+  addEventListener('click', full);
   let lock = null; const awake = async () => { if (document.hidden || (lock && !lock.released)) return; try { lock = await navigator.wakeLock.request('screen'); } catch { /* nicht unterstützt */ } };
   awake(); document.addEventListener('visibilitychange', awake); addEventListener('pointerup', awake);
   function demo() {

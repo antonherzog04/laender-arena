@@ -98,7 +98,7 @@ Die Bibliothek `tiktok-live-connector` ist inoffiziell und steht unter AGPL-3.0:
 
 ## Zweites Spiel: Snake, Apfel oder Bombe
 
-Adresse mit Server: `/snake`. `/snake#ruhig` zeigt statt Geschenktabelle und Regeln nur den Spielstand, `/snake#tabelle` behält die Geschenktabelle und lässt nur die Regeln weg. Die Schlange spielt von selbst und läuft nie in sich hinein (Rundweg durch alle Felder mit sicheren Abkürzungen, siehe `js/snake-engine.js`).
+Adresse mit Server: `/snake`. Auf Tablets im Hochformat füllt das Feld die Breite, Tippen schaltet Vollbild ein. `/snake#ruhig` zeigt statt Geschenktabelle und Regeln nur den Spielstand, `/snake#tabelle` behält die Geschenktabelle und lässt nur die Regeln weg. Die Schlange spielt von selbst und läuft nie in sich hinein (Rundweg durch alle Felder mit sicheren Abkürzungen, siehe `js/snake-engine.js`).
 
 - Das Chatfenster im Bild zeigt Beitritte, Kommentare, Follows und Geschenke. Mit `chatPlay.on: true` bringt der Kommentar „Apfel“ zwei Äpfel und „Bombe“ eine Bombe (je Zuschauer alle 8 Sekunden), und statt der Geschenktabelle stehen diese beiden Wörter im Bild. Standard ist aus. Likes (je 20 ein Apfel) und Follows (20 Äpfel) füttern die Schlange. Geschenke bringen viele Äpfel oder Bomben.
 - Wer Äpfel bringt, wird mit Profilbild Teil der Schlange. Bomben sprengen Stücke vom Schwanz ab. Bestenlisten zeigen Helfer und Saboteure des laufenden Lives.
