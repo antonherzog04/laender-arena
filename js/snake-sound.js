@@ -6,7 +6,7 @@ globalThis.SnakeSound = class {
     let up = 0, at = 0;
     bus.on('snake:eat', d => { const now = Date.now(); up = now - at < 1500 ? Math.min(12, up + 1) : 0; at = now; this.note(520 * 2 ** (up / 12), 0.09, 'triangle', 0.25); if (d.value > 5) [0, 4, 7, 12].forEach((s, i) => this.note(660 * 2 ** (s / 12), 0.14, 'triangle', 0.22, i * 0.07)); })
       .on('snake:item', d => d.kind === 'bombe' && this.note(170, 0.12, 'square', 0.07))
-      .on('snake:boom', d => this.boom(d.hit ? 0.55 : 0.25))
+      .on('snake:boom', () => this.boom(0.55))
       .on('snake:end', d => (d.winner === 'apfel' ? [0, 4, 7, 12, 16] : [7, 4, 1, -5]).forEach((s, i) => this.note(392 * 2 ** (s / 12), 0.3, 'triangle', 0.28, i * 0.14)));
   }
   unlock() {

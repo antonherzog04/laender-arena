@@ -1,6 +1,6 @@
 // Zeichnet das Spiel auf eine Leinwand (1080 × 1920). Kennt keine Regeln.
 {
-  const INK = '#2b1236', S = 56, Q = S / 84, W = 46, PER = 98, SK = 1, X0 = 36, Y0 = 452, HEAD = '"Lilita One", "Arial Black", sans-serif', TEXT = '800 34px Nunito, Arial, sans-serif', fmt = n => n.toLocaleString('de-DE');
+  const INK = '#2b1236', S = 56, Q = S / 84, W = 46, PER = 98, SK = 1, X0 = 36, Y0 = 452, BAR = 168, HEAD = '"Lilita One", "Arial Black", sans-serif', TEXT = '800 34px Nunito, Arial, sans-serif', fmt = n => n.toLocaleString('de-DE');
   const mix = (a, b, t) => a + (b - a) * t, ease = t => 1 - (1 - t) ** 3;
   globalThis.SnakeView = class {
     constructor(bus, engine, canvas) {
@@ -9,8 +9,9 @@
       this.bg = this.board(); this.tipAt = -1e9; this.tipNext = this.cfg.tapTip.everyMs / 2; bus.on('taps', () => { this.tipNext = Math.max(this.tipNext, this.t + 25000); });
       bus.on('snake:item', d => { if (d.user) this.face(d); this.born ??= new Map(); this.born.set(d.cell, this.t); })
         .on('snake:gift', d => { (this.pops ??= {})[d.kind + d.tier] = this.t; this.say(`${this.nick(d.user)} schickt ${this.what(d.kind, d.total, d.tier)}`, d); this.thanks = { ...d, at: this.t }; })
-        .on('snake:free', d => { if (d.kind === 'likes') { const n = d.count * this.cfg.likesPerApple, old = this.log.find(l => l.likes && l.user === d.user && this.t - l.at < 12000), text = k => `${fmt(k)} Likes`; if (old) { old.likes += n; old.at = this.t; old.text = text(old.likes); old.rows = null; } else this.note({ user: d.user, pic: d.pic, kind: 'follow', likes: n, text: text(n) }); } if (d.kind === 'chat') (this.pops ??= {})['chat' + d.item] = this.t; this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${d.item === 'bombe' ? 'eine Bombe' : this.what('apfel', d.count)}`, d); })
+        .on('snake:free', d => { if (d.kind === 'chat') (this.pops ??= {})['chat' + d.item] = this.t; this.say(d.kind === 'follow' ? `${this.nick(d.user)} ist neu dabei und bringt Äpfel` : `${this.nick(d.user)} bringt ${d.item === 'bombe' ? 'eine Bombe' : this.what('apfel', d.count)}`, d); })
         .on('chat', d => { const text = Conf.chatText(this.cfg, d.text); if (text) this.note({ ...d, text }); })
+        .on('taps', l => l.forEach(d => this.likes(d)))
         .on('welcome', d => this.note({ ...d, kind: 'join', text: 'ist da' }))
         .on('follow', d => this.note({ ...d, kind: 'follow', text: 'folgt jetzt' }))
         .on('snake:gift', d => { const old = this.log.find(l => l.gift === d.gift && l.user === d.user && this.t - l.at < 12000); if (old) { old.n += d.count; old.at = this.t; old.text = `${fmt(old.n)}×`; old.rows = null; } else this.note({ user: d.user, pic: d.pic, kind: d.kind, gift: d.gift, n: d.count, text: `${fmt(d.count)}×` }); })
@@ -19,9 +20,9 @@
         .on('snake:boom', d => this.onBoom(d)).on('snake:start', () => { this.fin = null; }).on('snake:end', d => { this.fin = d; this.finAt = this.t; if (d.winner === 'apfel') for (let i = 0; i < 90; i++) this.bit(Math.random() * 1080, Y0 - 60, (Math.random() - 0.5) * 200, 200 + Math.random() * 500, 2600, ['#ff4d5e', '#ffd84a', '#8fe36b', '#5bd6ff'][i % 4], 16); });
     }
     // Hochkant-Tablets: Kopfzeile und Feld liegen in den oberen drei Vierteln. Darunter bleibt Platz für den Chat von TikTok,
-    // Chatfenster und Bestenlisten entfallen dort. Der Hintergrund füllt die ganze Breite.
+    // der dort alles verdeckt. Unser Chatfenster steht deshalb über dem Feld, Laufzeile und Bestenlisten entfallen. Der Hintergrund füllt die ganze Breite.
     fit() {
-      const r = innerWidth / innerHeight; this.tablet = navigator.maxTouchPoints > 1 && r > 0.62 && r < 0.9; const h = this.tablet ? 1838 : 1920, w = this.tablet ? Math.round(h * r) : 1080; this.top = this.tablet ? 82 : 0; this.side = (w - 1080) / 2;
+      const r = innerWidth / innerHeight; this.tablet = navigator.maxTouchPoints > 1 && r > 0.62 && r < 0.9; const h = this.tablet ? 1838 + BAR : 1920, w = this.tablet ? Math.round(h * r) : 1080; this.top = this.tablet ? 82 - BAR : 0; this.side = (w - 1080) / 2;
       if (this.cv.height !== h || this.cv.width !== w) { this.cv.width = w; this.cv.height = h; }
     }
     nick(u) { return Conf.nick(this.cfg, u); }
@@ -29,6 +30,11 @@
     say(text, who) { this.msg = { text, who: who?.user, at: this.t ?? 0 }; }
     // Chat im Bild: höchstens 8 Einträge im Speicher, die neuesten stehen unten
     note(l) { this.log.push({ ...l, user: this.e.name(l.user), at: this.t }); if (this.log.length > 8) this.log.shift(); }
+    // Likes stehen ab dem ersten Herz im Chatfenster, je Zuschauer in einer Zeile gesammelt
+    likes(d) {
+      const n = Number(d.count) || 0, user = this.e.name(d.user), old = this.log.find(l => l.likes && l.user === user && this.t - l.at < 12000), text = k => `${fmt(k)} ${k === 1 ? 'Like' : 'Likes'}`; if (n <= 0) return;
+      if (old) { old.likes += n; old.at = this.t; old.text = text(old.likes); old.rows = null; } else this.note({ user, pic: d.pic, kind: 'follow', likes: n, text: text(n) });
+    }
     chat(x, y, w, h) {
       const c = this.c, font = '800 28px Nunito, Arial, sans-serif'; this.rr(c, x, y, w, h, 28, INK); let z = y + h - 12;
       if (!this.log.length) return void this.text('Willkommen im Live!', x + w / 2, y + h / 2, 30, '#e6cdee', { font: 'Nunito, Arial, sans-serif' });
@@ -60,9 +66,9 @@
     pic(src) { let i = this.pics.get(src); if (!i) { i = new Image(); i.src = src; this.pics.set(src, i); } return i; }
 
     onBoom(d) {
-      const [x, y] = this.at(d.cell), big = d.tier === 'gross'; this.shake = Math.max(this.shake, big ? 34 : d.hit ? 11 : 4); this.spray(x, y, big ? 70 : 26, ['#ffd84a', '#ff8a3c', '#ff4d5e', '#fff3c4']); this.rings ??= []; this.rings.push({ x, y, at: this.t, r: big ? 900 : (d.radius + 0.6) * S });
+      const [x, y] = this.at(d.cell), big = d.tier === 'gross'; this.shake = Math.max(this.shake, big ? 34 : 11); this.spray(x, y, big ? 70 : 26, ['#ffd84a', '#ff8a3c', '#ff4d5e', '#fff3c4']); this.rings ??= []; this.rings.push({ x, y, at: this.t, r: big ? 900 : 1.5 * S });
       for (const c of d.lost) { const [a, b] = this.at(c); this.spray(a, b, 5, ['#62a83a', '#2c5f22', '#f0dc8c']); }
-      if (d.hit && !d.dead) { const [a, b] = this.at(this.e.body[0]); this.hurt = this.t; if (d.lost.length) this.float(a, b - 70, `−${fmt(d.lost.length)}`, '#ff9aa5', 1.2); if (this.t - (this.bubble?.at ?? -1e9) > 1500) this.talk('Autsch!'); } else if (!d.hit && this.t - (this.dodge ?? -1e9) > 1200) { this.dodge = this.t; this.float(x, y - 40, 'Ausgewichen!', '#ffffff', 0.8); }
+      if (!d.dead) { const [a, b] = this.at(this.e.body[0]); this.hurt = this.t; if (d.lost.length) this.float(a, b - 70, `−${fmt(d.lost.length)}`, '#ff9aa5', 1.2); if (this.t - (this.bubble?.at ?? -1e9) > 1500) this.talk('Autsch!'); }
     }
     bit(x, y, vx, vy, life, color, size) { if (this.bits.length < 500) this.bits.push({ x, y, vx, vy, life, max: life, color, size }); }
     spray(x, y, n, colors) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 120 + Math.random() * 420; this.bit(x, y, Math.cos(a) * v, Math.sin(a) * v, 350 + Math.random() * 400, colors[i % colors.length], 9 + Math.random() * 12); } }
@@ -85,10 +91,10 @@
       c.beginPath(); c.moveTo(0, -r * 0.62); c.bezierCurveTo(r * 0.6, -r * 1.15, r * 1.25, -r * 0.6, r, r * 0.2); c.bezierCurveTo(r * 0.8, r * 0.95, r * 0.3, r * 1.1, 0, r * 0.88); c.bezierCurveTo(-r * 0.3, r * 1.1, -r * 0.8, r * 0.95, -r, r * 0.2); c.bezierCurveTo(-r * 1.25, -r * 0.6, -r * 0.6, -r * 1.15, 0, -r * 0.62); c.closePath(); c.stroke(); c.fillStyle = a; c.fill();
       c.beginPath(); c.ellipse(-r * 0.5, -r * 0.25, r * 0.17, r * 0.32, 0.5, 0, 7); c.fillStyle = b; c.fill(); c.beginPath(); c.ellipse(r * 0.45, -r * 1.05, r * 0.34, r * 0.17, -0.5, 0, 7); c.stroke(); c.fillStyle = '#6fce4e'; c.fill(); c.restore();
     }
-    bomb(x, y, k, tier, left = 1) {
-      const c = this.c, r = 30 * k, hot = left < 0.4 && Math.sin(this.t / 45) > 0; c.save(); c.translate(x, y); c.lineWidth = 6; c.strokeStyle = INK; c.lineCap = 'round';
+    bomb(x, y, k, tier) {
+      const c = this.c, r = 30 * k; c.save(); c.translate(x, y); c.lineWidth = 6; c.strokeStyle = INK; c.lineCap = 'round';
       c.beginPath(); c.moveTo(r * 0.5, -r * 0.75); c.quadraticCurveTo(r * 0.8, -r * 1.35, r * 1.2, -r * 1.15); c.lineWidth = 11; c.stroke(); c.lineWidth = 5; c.strokeStyle = '#f2c48a'; c.stroke(); c.strokeStyle = INK; c.lineWidth = 6;
-      c.beginPath(); c.arc(0, r * 0.1, r, 0, 7); c.stroke(); c.fillStyle = hot ? '#ff5a4d' : { klein: '#4a4660', mittel: '#3a3f8f', gross: '#8d1f4a' }[tier]; c.fill(); c.beginPath(); c.ellipse(-r * 0.4, -r * 0.3, r * 0.2, r * 0.32, 0.7, 0, 7); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill();
+      c.beginPath(); c.arc(0, r * 0.1, r, 0, 7); c.stroke(); c.fillStyle = { klein: '#4a4660', mittel: '#3a3f8f', gross: '#8d1f4a' }[tier]; c.fill(); c.beginPath(); c.ellipse(-r * 0.4, -r * 0.3, r * 0.2, r * 0.32, 0.7, 0, 7); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill();
       const s = 9 * k * (1 + Math.sin(this.t / 40) * 0.35); c.translate(r * 1.2, -r * 1.15); c.rotate(this.t / 120); for (const [q, f] of [[1.7, '#ff7a2e'], [1, '#fff0a0']]) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, z = s * q * (i % 2 ? 0.45 : 1); c.lineTo(Math.cos(a) * z, Math.sin(a) * z); } c.closePath(); c.fillStyle = f; c.fill(); } c.restore();
     }
 
@@ -167,6 +173,9 @@
 
     // ---------- Anzeigen ----------
     hud() {
+      this.c.save(); if (this.tablet) this.c.translate(0, -BAR); this.header(); this.c.restore(); if (this.tablet) this.chat(26, Y0 - 18 - BAR + 2, 1028, 156); else this.below();
+    }
+    header() {
       const e = this.e, c = this.c, n = e.body.length, pill = (x, w, bg) => { this.rr(c, x - 6, 118, w + 12, 88, 44, INK); this.rr(c, x, 124, w, 76, 38, bg); };
       pill(36, 170, '#5fa83c'); pill(604, 170, '#8d1f4a'); for (const [x, label, v] of [[121, 'Wins', e.wins.apfel], [689, 'Losses', e.wins.bombe]]) { this.text(label, x, 142, 28, '#ffe9a8', { max: 140 }); this.text(fmt(v), x, 177, 46, '#fff', { max: 140 }); }
       this.text('Länge ' + fmt(n), 405, 146, 62, '#ffffff', { max: 350, line: 14 }); this.text(`Rekord ${fmt(Math.max(e.best, e.top))}`, 405, 198, 30, '#ffd9a8', { max: 350, font: 'Nunito, Arial, sans-serif', line: 8 });
@@ -183,10 +192,12 @@
       });
       if (!play && !this.cfg.giftTable) this.stats();
       if (this.cfg.showRules) this.rules(); else this.progress();
+    }
+    below() {
+      const e = this.e, c = this.c;
       const by = Y0 + this.cfg.h * S + 64, age = Math.min(1, (this.t - this.msg.at) / 180), who = this.msg.who; c.save(); c.translate(540, by); c.scale(0.9 + 0.1 * ease(age), 0.9 + 0.1 * ease(age)); this.rr(c, -504, -40, 1008, 80, 40, INK);
       c.font = TEXT; const w = Math.min(860, c.measureText(this.msg.text).width); if (who) c.drawImage(this.face({ user: who }), -w / 2 - 46, -34, 68, 68); this.text(this.msg.text, who ? 34 : 0, 2, 34, '#fff', { max: 860, font: 'Nunito, Arial, sans-serif' }); c.restore();
       if (this.t - this.msg.at > 5000) { this.no = (this.no ?? 0) + 1; this.say(['Wie lang wird die Schlange?', 'Schafft sie das ganze Feld?', this.cfg.chatPlay.on ? 'Apfel oder Bombe? Schreib es in den Chat' : this.cfg.giftTable ? 'Team Apfel oder Team Bombe?' : `Der Rekord liegt bei ${fmt(Math.max(e.best, e.top))}`][this.no % 3]); }
-      if (this.tablet) return;
       this.chat(30, by + 50, 474, 326);
       // Bestenlisten rechts daneben
       [['apfel', 'Helfer', '#3f7a26', 516], ['bombe', 'Saboteure', '#8d1f4a', 786]].forEach(([kind, title, bg, x]) => {
@@ -244,10 +255,10 @@
       this.text(`Neue Runde in ${Math.max(1, Math.ceil(this.e.left / 1000))}`, 0, 254, 44, '#fff', { line: 12 }); c.restore();
     }
     draw(dt) {
-      const c = this.c, e = this.e; this.t += dt; c.setTransform(1, 0, 0, 1, this.side, -this.top); if (this.side) c.drawImage(this.bg, 0, 0, 2, 1920, -this.side - 40, 0, this.side * 2 + 1160, 1920); this.shake *= Math.exp(-dt / 110); if (this.shake > 0.5) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake); c.drawImage(this.bg, 0, 0); this.hud();
+      const c = this.c, e = this.e; this.t += dt; c.setTransform(1, 0, 0, 1, this.side, -this.top); if (this.side) c.drawImage(this.bg, 0, 0, 2, 1920, -this.side - 40, 0, this.side * 2 + 1160, 1920); if (this.tablet) c.drawImage(this.bg, 0, 0, 2, 2, -this.side - 40, -BAR - 40, this.side * 2 + 1160, BAR + 42); this.shake *= Math.exp(-dt / 110); if (this.shake > 0.5) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake); c.drawImage(this.bg, 0, 0); this.hud();
       for (const [cell, it] of e.items) {
         const [x, y] = this.at(cell), age = Math.min(1, (this.t - (this.born?.get(cell) ?? 0)) / 260), k = Q * ease(age) * (it.kind === 'bombe' ? { klein: 1, mittel: 1.15, gross: 1.7 }[it.tier] : { klein: 1, mittel: 1.05, gross: 1.1 }[it.tier]) * (1 + Math.sin(this.t / 260 + cell) * 0.04);
-        if (it.kind === 'bombe') { if (it.tier !== 'gross') { const r = (this.cfg.tiers[it.tier].radius + 0.5) * S; c.save(); c.beginPath(); c.rect(X0, Y0, this.cfg.w * S, this.cfg.h * S); c.clip(); c.fillStyle = `rgba(232,50,79,${0.1 + 0.12 * (1 - it.fuse / it.total)})`; c.beginPath(); c.roundRect(x - r, y - r, r * 2, r * 2, 22); c.fill(); c.restore(); } this.bomb(x, y, k, it.tier, it.fuse / it.total); } else this.apple(x, y, k, it.like ? 'like' : it.tier);
+        if (it.kind === 'bombe') this.bomb(x, y, k, it.tier); else this.apple(x, y, k, it.like ? 'like' : it.tier);
         if (it.user && (it.kind === 'bombe' || e.items.size < 60)) { const s = 40 * k; c.drawImage(this.face(it), x - s / 2, y - s / 2 + 3, s, s); }
       }
       this.snake(e.phase === 'run' ? Math.min(1, e.acc / e.pace) : 1);

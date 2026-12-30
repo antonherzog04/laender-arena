@@ -40,7 +40,6 @@ globalThis.SnakeEngine = class {
   tick(ms) {
     if (!this.phase) return; this.clock += ms;
     if (this.phase === 'end') { if ((this.left -= ms) <= 0) this.start(); return; }
-    for (const [c, it] of [...this.items]) if (it.kind === 'bombe' && this.items.get(c) === it && (it.fuse -= ms) <= 0) { this.boom(c, it, false); if (this.phase !== 'run') return; }
     this.acc += ms; while (this.phase === 'run' && this.acc >= this.pace) { this.acc -= this.pace; this.step(); }
     if (this.phase !== 'run') return;
     // Ist gerade nichts los, kommen von selbst ein paar Äpfel dazu
@@ -54,18 +53,16 @@ globalThis.SnakeEngine = class {
   count(k) { let n = 0; for (const i of this.items.values()) if (i.kind === k) n++; return n; }
 
   // ---------- Weg ----------
+  // Äpfel und Bomben liegen gleich auf dem Feld, die Schlange sammelt beides ein
   target() {
     const h = this.body[0]; let best = null, score = 1e9;
-    for (const [c, it] of this.items) if (it.kind === 'apfel') { const s = this.ahead(h, c) / (1 + Math.log2(it.value)); if (s < score) { score = s; best = c; } }
+    for (const [c, it] of this.items) { const s = this.ahead(h, c) / (1 + Math.log2(it.value)); if (s < score) { score = s; best = c; } }
     return best;
   }
-  // Kommt man von hier noch ein paar Schritte ohne Bombe weiter?
-  clear(c, tail, depth) { return depth === 0 || this.near(c).some(n => this.ahead(c, n) < this.ahead(c, tail) && this.items.get(n)?.kind !== 'bombe' && this.clear(n, tail, depth - 1)); }
   choose() {
-    const h = this.body[0], tail = this.body.at(-1), room = this.ahead(h, tail), food = this.target(), goal = food === null ? 1 : this.ahead(h, food);
-    const safe = this.near(h).filter(n => this.ahead(h, n) < room), free = safe.filter(n => this.items.get(n)?.kind !== 'bombe'), good = free.filter(n => this.clear(n, tail, 3));
-    const pick = l => { const on = l.filter(n => this.ahead(h, n) <= goal).sort((a, b) => this.ahead(h, b) - this.ahead(h, a)); return on[0] ?? l.sort((a, b) => this.ahead(h, a) - this.ahead(h, b))[0]; };
-    return pick(good) ?? pick(free) ?? this.next[h]; // der nächste Schritt auf dem Rundweg ist nie der eigene Körper
+    const h = this.body[0], room = this.ahead(h, this.body.at(-1)), food = this.target(), goal = food === null ? 1 : this.ahead(h, food);
+    // Abkürzen, aber nie über das Ziel hinaus und nie in den eigenen Körper; der nächste Schritt auf dem Rundweg ist immer frei
+    return this.near(h).filter(n => this.ahead(h, n) < room && this.ahead(h, n) <= goal).sort((a, b) => this.ahead(h, b) - this.ahead(h, a))[0] ?? this.next[h];
   }
   step() {
     const to = this.choose(), tail = this.body.at(-1), it = this.items.get(to); this.prev = [...this.body];
@@ -73,17 +70,17 @@ globalThis.SnakeEngine = class {
     if (this.body.includes(to)) throw new Error('Schlange in sich selbst'); // darf nie passieren, siehe Tests
     this.body.unshift(to); this.top = Math.max(this.top, this.body.length);
     if (it) {
-      if (it.kind === 'bombe') this.boom(to, it, true);
+      if (it.kind === 'bombe') this.boom(to, it);
       else { this.items.delete(to); for (let i = 0; i < it.value && this.body.length + this.grow.length < this.N; i++) this.grow.push(it.user ? { user: it.user, pic: it.pic } : null); this.bus.emit('snake:eat', { cell: to, ...it }); }
     }
     if (this.phase === 'run' && this.body.length === this.N) this.end('apfel');
   }
-  boom(cell, it, touched) {
-    this.items.delete(cell); const r = this.cfg.tiers[it.tier].radius, hit = touched || this.body.some(c => this.dist(c, cell) <= r);
+  boom(cell, it) {
+    this.items.delete(cell);
     // Kleine Geschenkbomben kürzen nur bis zur Mindestlänge; dicke Bomben und Bomben aus dem Chat können die Runde beenden
-    const left = this.body.length - it.value, dead = hit && left < this.cfg.min && (it.tier !== 'klein' || it.chat), lost = dead || !hit ? [] : this.body.splice(Math.max(this.cfg.min, left));
+    const left = this.body.length - it.value, dead = left < this.cfg.min && (it.tier !== 'klein' || it.chat), lost = dead ? [] : this.body.splice(Math.max(this.cfg.min, left));
     if (lost.length) { this.owners.length = this.body.length; this.prev.length = Math.min(this.prev.length, this.body.length); }
-    this.bus.emit('snake:boom', { cell, hit, radius: r, lost, ...it, dead });
+    this.bus.emit('snake:boom', { cell, lost, ...it, dead });
     if (dead) this.end('bombe', it.user, it.pic);
   }
   end(winner, user, pic) {
@@ -102,7 +99,7 @@ globalThis.SnakeEngine = class {
     this.best5 = null;
   }
   top5(kind) { this.best5 ??= {}; return this.best5[kind] ??= [...this.board[kind].values()].sort((a, b) => b.n - a.n).slice(0, 5); }
-  put(it, cell) { if (it.kind === 'bombe') it.fuse = it.total = this.cfg.fuseMs; this.items.set(cell, it); this.bus.emit('snake:item', { cell, ...it }); }
+  put(it, cell) { this.items.set(cell, it); this.bus.emit('snake:item', { cell, ...it }); }
   fill() {
     const count = k => this.count(k), free = () => { const b = new Set(this.body), l = []; for (let c = 0; c < this.N; c++) if (!b.has(c) && !this.items.has(c)) l.push(c); return l; };
     for (const kind of ['apfel', 'bombe']) {
@@ -110,7 +107,7 @@ globalThis.SnakeEngine = class {
       while (n < this.cfg.max[kind] && drop++ < 2) { // fallen nacheinander, nicht alle auf einmal
         const i = this.queue.findIndex(q => q.kind === kind); if (i < 0) break;
         const f = free(), h = this.body[0], away = f.filter(c => this.dist(c, h) >= 2); if (!f.length) break;
-        const r = this.cfg.tiers[this.queue[i].tier].radius, close = kind === 'bombe' ? away.filter(c => this.body.some(b => this.dist(b, c) <= r)) : [], l = close.length ? close : away.length ? away : f;
+        const l = away.length ? away : f;
         this.put(this.queue.splice(i, 1)[0], l[Math.floor(this.rnd() * l.length)]); n++;
       }
     }
@@ -144,13 +141,13 @@ globalThis.SnakeEngine = class {
   }
 };
 globalThis.SNAKE = {
-  w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, fuseMs: 3500, breakMs: 7000, max: { apfel: 130, bombe: 24 }, likesPerApple: 20, followApples: 20, chatPlay: { on: false, everyMs: 8000, apples: 2, bomb: 5 }, // Kommentare „Apfel“ und „Bombe“ statt Geschenktabelle, solange keine Geschenke möglich sind
+  w: 18, h: 18, start: 8, min: 3, stepMs: 110, fastMs: 62, breakMs: 7000, max: { apfel: 130, bombe: 60 }, likesPerApple: 20, followApples: 20, chatPlay: { on: false, everyMs: 8000, apples: 2, bomb: 5 }, // Kommentare „Apfel“ und „Bombe“ statt Geschenktabelle, solange keine Geschenke möglich sind
   tapTip: { on: false, everyMs: 80000, showMs: 5000 }, // Hinweis „Doppelt tippen“, nur wenn gerade keine Likes kommen
   giftTable: true, // false zeigt statt der Geschenke nur den Spielstand; Geschenke wirken trotzdem
   showRules: true, // false blendet die Like- und Follow-Regel im Bild aus
   wave: { everyMs: 15000, apples: 4 },
   // [Stück, Wirkung je Stück]
-  tiers: { klein: { apfel: [20, 1], bombe: [6, 2], radius: 1 }, mittel: { apfel: [100, 1], bombe: [15, 5], radius: 2 }, gross: { apfel: [320, 1], bombe: [1, 200], radius: 99 } },
+  tiers: { klein: { apfel: [20, 1], bombe: [6, 2] }, mittel: { apfel: [100, 1], bombe: [15, 5] }, gross: { apfel: [320, 1], bombe: [1, 200] } },
   chat: { block: '' },
   columns: [{ team: 'apfel', gifts: [['rose', 'Rose'], ['donut', 'Donut, Doughnut'], ['galaxy', 'Galaxy']] }, { team: 'bombe', gifts: [['gg', 'GG'], ['parfum', 'Perfume'], ['feuerwerk', 'Fireworks']] }]
     .map(c => ({ ...c, gifts: c.gifts.map(([icon, name]) => ({ icon, name })) })),
