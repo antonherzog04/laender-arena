@@ -13,9 +13,14 @@
   let last = performance.now();
   const frame = now => { const dt = Math.min(250, Math.max(0, now - last)); last = now; try { engine.tick(dt); view.draw(dt); } catch (e) { console.error(e); } requestAnimationFrame(frame); };
   requestAnimationFrame(frame); // im Hintergrund pausiert das Spiel, Geschenke warten so lange
-  // Tippen schaltet auf Tablets und Android-Handys echtes Vollbild ein; als App vom Home-Bildschirm ist es das schon
-  const full = () => { const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone, el = document.documentElement, go = el.requestFullscreen ?? el.webkitRequestFullscreen; if (!app && go && navigator.maxTouchPoints > 1 && !(document.fullscreenElement ?? document.webkitFullscreenElement)) try { go.call(el)?.catch?.(() => {}); } catch { /* nicht unterstützt */ } };
-  addEventListener('click', full);
+  // Tippen schaltet auf Tablets und Android-Handys echtes Vollbild ein; als App vom Home-Bildschirm ist es das schon.
+  // Safari meldet „click“ nur auf Knöpfen, deshalb zählt auch das Loslassen, und ein eigener Knopf erinnert daran.
+  const root = document.documentElement, go = root.requestFullscreen ?? root.webkitRequestFullscreen, button = document.getElementById('full'), isFull = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
+  if (go && navigator.maxTouchPoints > 1 && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
+    const full = () => { if (!isFull()) try { go.call(root)?.catch?.(() => {}); } catch { /* nicht unterstützt */ } }; for (const t of ['touchend', 'click']) addEventListener(t, full);
+    // Der Knopf erscheint nach dem Ton-Knopf und verschwindet nach 20 Sekunden, damit er nicht im Live stehen bleibt
+    let left = 20; setInterval(() => { const soundOff = !document.getElementById('sound').hidden; if (isFull()) left = 20; button.hidden = soundOff || isFull() || left <= 0; if (!button.hidden) left--; }, 1000);
+  }
   let lock = null; const awake = async () => { if (document.hidden || (lock && !lock.released)) return; try { lock = await navigator.wakeLock.request('screen'); } catch { /* nicht unterstützt */ } };
   awake(); document.addEventListener('visibilitychange', awake); addEventListener('pointerup', awake);
   function demo() {

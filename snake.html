@@ -9,10 +9,11 @@ body{background:#000;overflow:hidden}
 #box{position:fixed;inset:0;overflow:hidden}
 #buehne{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0}
 #buehne canvas{position:absolute;left:0;top:0;transform-origin:0 0}
-#sound{background:#e8324f;top:auto;bottom:max(18px,env(safe-area-inset-bottom))}
+#sound,#full{background:#e8324f;top:auto;bottom:max(18px,env(safe-area-inset-bottom))}
+#full{position:absolute;left:50%;transform:translateX(-50%);z-index:2;font-size:18px;white-space:nowrap}
 </style></head>
 <body>
-<div id="box"><div id="buehne"><canvas id="board" width="1080" height="1286" role="img" aria-label="Snake-Spiel, das von Zuschauern beeinflusst wird"></canvas></div><button id="sound">Tippen für Ton</button></div>
+<div id="box"><div id="buehne"><canvas id="board" width="1080" height="1286" role="img" aria-label="Snake-Spiel, das von Zuschauern beeinflusst wird"></canvas></div><button id="sound">Tippen für Ton</button><button id="full" hidden>Tippen für Vollbild</button></div>
 <script src="js/config.js"></script><script src="js/bus.js"></script><script src="js/art.js"></script><script src="js/live.js"></script>
 <script src="js/snake-engine.js"></script><script src="js/snake-sound.js"></script><script src="js/snake-gamer.js"></script><script src="js/snake-view.js"></script><script src="js/snake-main.js"></script>
 </body></html>
