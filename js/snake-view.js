@@ -32,9 +32,10 @@
     }
     // Die Bühne füllt das Bild. Hochkant-Tablets zeigen nur den Ausschnitt ab der Kopfzeile, dadurch wird alles größer
     // und das Feld liegt über dem Chat von TikTok. Außerhalb ist alles schwarz, Ränder fallen also nicht auf.
+    // 1195 ist an einem echten Live ausgemessen: Die vordere Mauer endet genau dort, wo der Chat anfängt; oben bleibt Platz für die Statuszeile.
     fit() {
-      const { width: w, height: h } = this.stage.parentElement.getBoundingClientRect(), r = w / h, tablet = navigator.maxTouchPoints > 1 && r > 0.62 && r < 0.9, high = tablet ? Math.max(1530, 1080 / r) : 1920;
-      this.k = Math.min(w / 1080, h / high); this.ox = (w - 1080 * this.k) / 2; this.oy = tablet ? -132 * this.k : (h - 1920 * this.k) / 2; this.place(0, 0);
+      const { width: w, height: h } = this.stage.parentElement.getBoundingClientRect(), r = w / h, tablet = navigator.maxTouchPoints > 1 && r > 0.62 && r < 0.9, high = tablet ? Math.max(1530, 1195 / r) : 1920;
+      this.k = Math.min(w / 1080, h / high); this.ox = (w - 1080 * this.k) / 2; this.oy = tablet ? -108 * this.k : (h - 1920 * this.k) / 2; this.place(0, 0);
     }
     place(x, y) { this.stage.style.transform = `translate(${this.ox + x * this.k}px,${this.oy + y * this.k}px) scale(${this.k})`; }
     nick(u) { return Conf.nick(this.cfg, u); }
@@ -210,16 +211,16 @@
       for (const [x, label, v, bg] of [[694, 'Wins', e.wins.apfel, '#4b8f2e'], [872, 'Losses', e.wins.bombe, '#a3224f']]) { this.rr(c, x, 286, 172, 88, 20, bg); this.text(label, x + 86, 307, 26, '#ffe9a8', { max: 150, font: small }); this.text(fmt(v), x + 86, 346, 46, '#fff', { max: 150 }); }
     }
     info() {
-      const e = this.e, c = this.c, small = 'Nunito, Arial, sans-serif', play = this.cfg.chatPlay.on && this.cfg.chatPlay, table = !play && this.cfg.giftTable, wide = table ? 742 : 1032; if (table) this.table(790 + Math.min(OUT, Math.max(0, this.ox / this.k)), 1352); // rückt nach rechts, wenn neben der Bühne Platz ist
+      const e = this.e, c = this.c, small = 'Nunito, Arial, sans-serif', play = this.cfg.chatPlay.on && this.cfg.chatPlay, table = !play && this.cfg.giftTable, wide = table ? 810 : 1032; if (table) this.table(858 + Math.min(OUT, Math.max(0, this.ox / this.k)), 1352); // rückt nach rechts, wenn neben der Bühne Platz ist
       if (play) this.words(play); else if (this.cfg.showRules) this.rules(76, 1253, 928); else this.progress(24, 1352, wide);
       const y = this.cfg.showRules && !play ? 1356 : 1418; ['apfel', 'bombe'].forEach((kind, i) => { const u = e.top5(kind)[0]; if (!u) return; const x = 24 + i * 376, bomb = kind === 'bombe'; this.rr(c, x, y, 366, 54, 27, '#17131f'); bomb ? this.bomb(x + 28, y + 30, 0.48, 'klein') : this.apple(x + 28, y + 30, 0.48, 'klein'); c.drawImage(this.face(u), x + 56, y + 7, 40, 40); this.text(this.nick(u.user), x + 106, y + 28, 28, '#fff', { align: 'left', max: 160, font: small, cut: true }); this.text(fmt(u.n), x + 350, y + 29, 30, '#ffe14d', { align: 'right', max: 76 }); });
     }
     // Geschenktabelle: klein, rechts neben dem Chat von TikTok
     table(x, y) {
-      const c = this.c, rows = this.cfg.columns.flatMap(col => col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g }))); this.rr(c, x, y, 266, rows.length * 48 + 14, 22, '#8a5cff'); this.rr(c, x + 3, y + 3, 260, rows.length * 48 + 8, 19, '#120e19');
+      const c = this.c, rows = this.cfg.columns.flatMap(col => col.gifts.map((g, i) => ({ kind: col.team, tier: Conf.T[i], g }))); this.rr(c, x, y, 198, rows.length * 48 + 14, 22, '#8a5cff'); this.rr(c, x + 3, y + 3, 192, rows.length * 48 + 8, 19, '#120e19');
       rows.forEach((k, i) => {
-        const z = y + 31 + i * 48, bomb = k.kind === 'bombe', im = this.pic(Conf.picture(k.g) ?? Art.iconUrl(k.g.icon)), [p, v] = this.cfg.tiers[k.tier][k.kind]; if (this.pops?.[k.kind + k.tier] > this.t - 500) this.rr(c, x + 7, z - 22, 252, 44, 14, bomb ? '#8d1f4a' : '#4b8f2e');
-        if (im.complete && im.naturalWidth) c.drawImage(im, x + 14, z - 21, 42, 42); this.text((bomb ? '−' : '+') + fmt(p * v), x + 190, z + 1, 38, bomb ? '#ff8fa3' : '#a6f07c', { align: 'right', max: 124 }); bomb ? this.bomb(x + 224, z + 2, 0.52, k.tier) : this.apple(x + 226, z + 3, 0.52, 'klein');
+        const z = y + 31 + i * 48, bomb = k.kind === 'bombe', im = this.pic(Conf.picture(k.g) ?? Art.iconUrl(k.g.icon)), [p, v] = this.cfg.tiers[k.tier][k.kind]; if (this.pops?.[k.kind + k.tier] > this.t - 500) this.rr(c, x + 7, z - 22, 184, 44, 14, bomb ? '#8d1f4a' : '#4b8f2e');
+        if (im.complete && im.naturalWidth) c.drawImage(im, x + 9, z - 21, 42, 42); this.text((bomb ? '−' : '+') + fmt(p * v), x + 139, z + 1, 34, bomb ? '#ff8fa3' : '#a6f07c', { align: 'right', max: 84 }); bomb ? this.bomb(x + 165, z + 2, 0.52, k.tier) : this.apple(x + 168, z + 3, 0.52, 'klein');
       });
     }
     words(play) {
